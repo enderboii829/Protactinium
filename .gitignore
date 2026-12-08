@@ -1,2 +1,10 @@
 src/
 build/
+/=/
+rootfs/bin/
+rootfs/init
+rootfs/dev/
+rootfs/proc/
+rootfs/sys/
+initramfs.gz
+*.log

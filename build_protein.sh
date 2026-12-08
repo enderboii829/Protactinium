@@ -1,50 +1,63 @@
 #!/usr/bin/env bash
-# build_protein.sh - rebuild the Protactinium disk image (UEFI + GRUB + ext4 root)
-# Usage: ./build_protein.sh
+# build_protein.sh (v2) - build the Protactinium disk image from the sysroot
+#   sysroot (build/sysroot) -> staging copy (build/image-root) -> GPT disk: ESP + ext4 root + GRUB
+# Usage: ./build_protein.sh      (leave pa_chroot.sh first, so nothing is mounted inside the sysroot)
 set -euo pipefail
 
 cd "$(dirname "$0")"
-
-IMG=build/disk-uefi.img
-KERNEL=src/linux/arch/x86/boot/bzImage
+ROOT="$(pwd)"
+PA="$ROOT/build/sysroot"
+STAGE="$ROOT/build/image-root"
+IMG="$ROOT/build/disk-uefi.img"
+KERNEL="$ROOT/src/linux/arch/x86/boot/bzImage"
 MNT=/mnt/pa
 LOOP=""
 
 cleanup() {
     sudo umount -R "$MNT" 2>/dev/null || true
-    [ -n "$LOOP" ] && sudo losetup -d "$LOOP" 2>/dev/null || true
+    if [ -n "$LOOP" ]; then sudo losetup -d "$LOOP" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 
-# sanity checks
+# --- sanity checks -----------------------------------------------------------
 [ -f "$KERNEL" ] || { echo "Kernel not found: $KERNEL (build it first)"; exit 1; }
-mkdir -p build
+[ -x "$PA/usr/lib/systemd/systemd" ] || { echo "systemd not found in the sysroot"; exit 1; }
+command -v rsync >/dev/null || { echo "rsync is missing: sudo pacman -S rsync"; exit 1; }
+for d in dev/pts dev proc sys run; do
+    if mountpoint -q "$PA/$d"; then
+        echo "$PA/$d is still mounted. Exit pa_chroot.sh first."
+        exit 1
+    fi
+done
 
-# 1. compile init
-echo "==> Compiling init"
-gcc -static -o rootfs/init rootfs/init.c
+# --- kernel modules into the sysroot ----------------------------------------
+echo "==> Installing kernel modules"
+sudo make -C src/linux modules_install INSTALL_MOD_PATH="$PA" INSTALL_MOD_STRIP=1 >/dev/null
 
-# 2. create and partition the image if it does not exist yet
-if [ ! -f "$IMG" ]; then
-    echo "==> Creating $IMG"
-    truncate -s 1G "$IMG"
-    parted -s "$IMG" mklabel gpt \
-        mkpart ESP fat32 1MiB 129MiB set 1 esp on \
-        mkpart root ext4 129MiB 100%
-fi
+# --- staging copy: root-owned, without sources and build trees ---------------
+echo "==> Staging the root filesystem"
+sudo rm -rf "$STAGE"
+mkdir -p "$STAGE"
+sudo rsync -aHAX -x --numeric-ids --chown=root:root \
+    --exclude='/sources/*' --exclude='/build/*' --exclude='/tmp/*' \
+    "$PA/" "$STAGE/"
 
-# 3. attach image as a loop device
+SIZE_MB=$(( $(sudo du -sm "$STAGE" | cut -f1) + 1536 ))
+echo "==> Root filesystem is $((SIZE_MB - 1536)) MB, image will be ${SIZE_MB} MB"
+
+# --- disk image --------------------------------------------------------------
+rm -f "$IMG"
+truncate -s "${SIZE_MB}M" "$IMG"
+parted -s "$IMG" mklabel gpt \
+    mkpart ESP fat32 1MiB 129MiB set 1 esp on \
+    mkpart root ext4 129MiB 100%
+
 LOOP=$(sudo losetup -fP --show "$IMG")
 echo "==> Using $LOOP"
+sudo mkfs.fat -F32 "${LOOP}p1" >/dev/null
+sudo mke2fs -q -t ext4 -F -O ^orphan_file,^metadata_csum_seed -d "$STAGE" "${LOOP}p2"
 
-# 4. format partitions (ESP only if it has no filesystem yet)
-if ! sudo blkid "${LOOP}p1" >/dev/null 2>&1; then
-    sudo mkfs.fat -F32 "${LOOP}p1"
-fi
-echo "==> Writing root filesystem"
-sudo mke2fs -q -t ext4 -F -O ^orphan_file,^metadata_csum_seed -d rootfs "${LOOP}p2"
-
-# 5. mount and install kernel + GRUB
+# --- kernel + GRUB -----------------------------------------------------------
 sudo mkdir -p "$MNT"
 sudo mount "${LOOP}p2" "$MNT"
 sudo mkdir -p "$MNT/boot/efi"
@@ -57,20 +70,24 @@ sudo grub-install --target=x86_64-efi \
     --boot-directory="$MNT/boot" \
     --removable >/dev/null
 
-# 6. GRUB config
 sudo tee "$MNT/boot/grub/grub.cfg" >/dev/null <<'EOF'
 serial --speed=115200
 terminal_input serial console
 terminal_output serial console
-set timeout=3
-menuentry "Protactinium" {
-    linux /boot/vmlinuz root=/dev/vda2 rw init=/init console=ttyS0 quiet loglevel=3
+set timeout=5
+set default=0
+
+menuentry "Protactinium (sysd)" {
+    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/lib/systemd/systemd console=ttyS0 loglevel=4
+}
+
+menuentry "Protactinium (rescue: bash as init)" {
+    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/bin/bash console=ttyS0
 }
 EOF
 
-# 7. unmount (the trap also does this on failure)
 sudo umount -R "$MNT"
 sudo losetup -d "$LOOP"
 LOOP=""
 
-echo "==> Done. Boot it with ./launch_protein.sh"
+echo "==> Done. Boot it with ./launch_protein.sh   (try -m 2G for more memory)"

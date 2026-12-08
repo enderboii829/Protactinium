@@ -22,15 +22,16 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
 - `thorium/`  the `th` package manager source
 
 ## Roadmap
-
 - [x] Phase 1: build and boot own kernel in QEMU
 - [x] Phase 2: own `init.c` as PID 1
 - [x] Phase 3: busybox shell in the initramfs
-- [ ] Phase 4: boot from a disk image (ext4 + bootloader)
-- [ ] Phase 5: systemd as PID 1 (needs glibc)
+- [x] Phase 4: boot from a disk image (ext4 + bootloader)
+- [X] Phase 5: systemd as PID 1 (needs glibc)
+      - [x] Own toolchain: binutils/gcc/glibc/libstdc++ bootstrapped, chroot into build/sysroot
 - [ ] Phase 6: Thorium (fetch, verify, extract, install, deps)
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
+- [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
 
 ## Commands I use often
 
@@ -41,8 +42,9 @@ cd ~/protein/src/linux && make -j$(nproc)
 # pack initramfs
 cd ~/protein/rootfs && find . ! -name '*.c' | cpio -o -H newc | gzip > ../initramfs.gz
 
-./build_protein.sh # recompile init, rebuild disk img, install kernel + GRUB
-./launch_protein.sh # boot in QEMU (exit: Ctrl + A then X)
+./pa_chroot.sh          # enter the sysroot (mounts /dev /proc /sys, unmounts on exit)
+./build_protein.sh      # stage sysroot -> disk image (ESP + ext4 + GRUB); exit the chroot first
+./launch_protein.sh -m 2G
 
 
 ```
@@ -88,20 +90,32 @@ end
 - "quiet loglevel=3" on the kernel line hides boot messages.
 - execl("prog", "name", args...): the first string after the path is argv[0],
   so extra strings become arguments (an extra "sh" made sh try to open a file called sh).
+- Cross build: --host=target triple; configure can't run tests, so override cache vars (name=y).
+- Bootstrap order: binutils p1 -> gcc p1 -> glibc -> libstdc++ -> userland -> binutils/gcc p2 -> chroot.
+- Check NEEDED libs of every binary (readelf -d) to catch host leaks and missing deps.
+- gcc's include-fixed/limits.h dummy (MB_LEN_MAX 1) hid glibc's real limits.h.
+- libxcrypt needs perl; util-linux/kmod/dbus need meson+ninja; Python needs zlib.
+- logind needs the D-Bus socket ("Failed to connect to system bus").
+- Image workflow: edit the chroot, never the running VM (the image is rebuilt from the sysroot).
 
 ## Log
 
-### 2026-12-05
-- Set up toolchain on CachyOS, built kernel, booted own `init` in QEMU.
-- Hit invalid opcode panic (libc built for newer CPU). Worked with `-cpu host`.
-- Static busybox from CachyOS into rootfs/bin. Init now mounts proc/sys/dev and
-  execs /bin/sh.
-- Fixed dead symlinks (absolute -> relative). Got a working shell in QEMU.
-- Note: fish uses `for ...; end`, not bash's `do ... done`.
-### 2026-12-05 (evening)
-- Booted from a partitioned UEFI disk with GRUB, in QEMU with OVMF.
-- Debugged GRUB "unknown filesystem" (ext4 features) and "job control turned off" (stale init).
-- Added build_protein.sh and launch_protein.sh.
+    ### 2026-12-05(evening)
+     - Set up toolchain on CachyOS, built kernel, booted own `init` in QEMU.
+     - Hit invalid opcode panic (libc built for newer CPU). Worked with `-cpu host`.
+     - Static busybox from CachyOS into rootfs/bin. Init now mounts proc/sys/dev and
+         execs /bin/sh.
+     - Fixed dead symlinks (absolute -> relative). Got a working shell in QEMU.
+     - Note: fish uses `for ...; end`, not bash's `do ... done`.
+     - Booted from a partitioned UEFI disk with GRUB, in QEMU with OVMF.
+     - Debugged GRUB "unknown filesystem" (ext4 features) and "job control turned off" (stale init).
+     - Added build_protein.sh and launch_protein.sh.
+
+### 2026-12-07
+- Built toolchain, userland, Python, meson/ninja, libs, systemd 262.2, D-Bus 1.16.4.
+- First boot into sysd: all units OK.
+
+
 ## Questions / bugs
 - Networking: what does the kernel need, and what does busybox provide (udhcpc)?
 - systemd: why does it need glibc, and what has to be built first?

@@ -1,0 +1,18 @@
+#ifndef TH_RECIPE_H
+#define TH_RECIPE_H
+
+#define TH_LONG 512
+
+typedef struct {
+    char name[64];
+    char version[64];
+    char source[TH_LONG];
+    char sha256[65];
+    char deps[TH_LONG];
+    char configure[TH_LONG];
+} recipe;
+
+
+int recipe_load(const char *path, recipe *r);
+
+#endif

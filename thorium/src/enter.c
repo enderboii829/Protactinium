@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#undef _POSIX_C_SOURCE
+#define _XOPEN_SOURCE 700
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <limits.h>
+#include <stdlib.h>
+#include "enter.h"
+#include "exec.h"
+#include "fetch.h"
+#include "recipe.h"
+#include "sha256.h"
+#include "build.h"
+
+#define TH_RECIPE_DIR "recipes"
+#define TH_CACHE_DIR  "cache"
+#define TH_BUILD_DIR  "build"
+#define TH_STAGE_DIR  "stage"
+#define TH_DB_DIR     "db"
+
+/* Create a directory if it does not exist yet. Returns 0 on success. */
+static int ensure_dir(const char *path)
+{
+    if (mkdir(path, 0755) != 0 && errno != EEXIST) {
+        perror(path);
+        return 1;
+    }
+    return 0;
+}
+
+/* A package or file name must be a plain name: not empty, no '/', and not "."
+ * or "..". Returns 1 if s is safe, 0 if not. */
+static int plain_name(const char *s)
+{
+    
+    if(s[0] == '\0'){
+        return 0;
+    } 
+    if(strchr(s, '/') != NULL){
+        return 0;
+    }
+    if(strcmp(s, ".") == 0){
+        return 0;
+    }
+    if(strcmp(s, "..") == 0) {
+        return 0;
+    }
+
+    return 1;
+}
+
+int th_enter(const char *name)
+{
+    if (!plain_name(name)) {
+        fprintf(stderr, "th: '%s' is not a valid package name\n", name);
+        return 1;
+    }
+
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s.recipe", TH_RECIPE_DIR, name);
+
+    recipe r;
+    if (recipe_load(path, &r) != 0) {
+        return 1;
+    }
+    
+    if (!plain_name(r.name) || !plain_name(r.version) ||
+    strcmp(r.name, name) != 0) {
+    fprintf(stderr, "th: %s: bad name or version\n", path);
+    return 1;
+    }
+
+    /* the tarball is stored under the last part of the source URL */
+    const char *file = strrchr(r.source, '/');
+    file = file ? file + 1 : r.source;
+    if (!plain_name(file)) {
+        fprintf(stderr, "th: %s: cannot use '%s' as a file name\n", path, file);
+        return 1;
+    }
+
+    if (ensure_dir(TH_CACHE_DIR) != 0 || ensure_dir(TH_BUILD_DIR) != 0)
+        return 1;
+
+    char tarball[1024];
+    snprintf(tarball, sizeof(tarball), "%s/%s", TH_CACHE_DIR, file);
+
+    char got[SHA256_DIGEST_SIZE * 2 + 1];
+    if (sha256_file(tarball, got) == 0 && strcmp(got, r.sha256) == 0) {
+        printf("%s-%s: source already in cache\n", r.name, r.version);
+    } else {
+        printf("%s-%s: downloading\n", r.name, r.version);
+        
+        if (th_fetch(r.source, tarball) != 0) {
+            return 1;
+        }
+    
+        if (sha256_file(tarball, got) != 0) {
+            perror(tarball);
+            remove(tarball);
+            return 1;
+        }
+        
+        if (strcmp(got, r.sha256) != 0) {
+            fprintf(stderr,
+                "th: checksum mismatch for %s\nwanted %s\ngot    %s\n",
+                file, r.sha256, got);
+
+            remove(tarball);
+            return 1;
+        }
+    }
+    printf("%s-%s: checksum ok\n", r.name, r.version);
+    
+
+    char srcdir[1024];
+    snprintf(srcdir, sizeof(srcdir), "%s/%s-%s", TH_BUILD_DIR, r.name, r.version);
+    if (ensure_dir(srcdir) != 0)
+        return 1;
+
+    
+     char *argv[] = {
+        "tar",
+        "-xf",
+        tarball,
+        "-C",
+        srcdir,
+        "--strip-components=1",
+        NULL
+    };
+
+    if (th_run(argv) != 0) {
+        fprintf(stderr, "th: unpacking failed\n");
+        return 1;
+    }
+
+    printf("%s-%s: unpacked to %s\n", r.name, r.version, srcdir);
+
+    /* staging folder: it must be an ABSOLUTE path, because make runs in a different folder */
+    char stage_rel[1024], stage[PATH_MAX];
+    snprintf(stage_rel, sizeof(stage_rel), "%s/%s-%s", TH_STAGE_DIR, r.name, r.version);
+    if (ensure_dir(TH_STAGE_DIR) != 0)
+        return 1;
+
+    /* start from an empty staging folder, so files from an older run can't linger */
+    char *rm_argv[] = {"rm", "-rf", stage_rel, NULL};
+    if (th_run(rm_argv) != 0) {
+        fprintf(stderr, "th: could not clean %s\n", stage_rel);
+        return 1;
+    }
+    if (ensure_dir(stage_rel) != 0)
+        return 1;
+    if (realpath(stage_rel, stage) == NULL) {
+        perror(stage_rel);
+        return 1;
+    }
+
+    if (th_build(&r, srcdir, stage) != 0)
+        return 1;
+
+    /* record what was installed */
+    if (ensure_dir(TH_DB_DIR) != 0)
+        return 1;
+    char dbpath[1024];
+    snprintf(dbpath, sizeof(dbpath), "%s/%s.files", TH_DB_DIR, r.name);
+
+    /* TODO 6: write the database file.
+     *   - FILE *db = fopen(dbpath, "w"); on failure perror(dbpath) and return 1
+     *   - fprintf(db, "version=%s\n", r.version);
+     *   - call th_list_files(stage, db)
+     *   - fclose(db)
+     *   If th_list_files fails OR fclose returns nonzero: print
+     *   "th: could not record files" to stderr, remove(dbpath) so no half-written
+     *   record remains, and return 1. */
+    FILE *db = fopen(dbpath, "w");
+    if (db == NULL) {
+        perror(dbpath);
+        return 1;
+    }
+    fprintf(db, "version=%s\n", r.version);
+    int list_rc = th_list_files(stage, db);
+    int close_rc = fclose(db);
+    if (list_rc != 0 || close_rc != 0) {
+        fprintf(stderr, "th: could not record files\n");
+        remove(dbpath);
+        return 1;
+    }
+
+
+
+    printf("%s-%s: staged in %s, recorded in %s\n", r.name, r.version, stage_rel, dbpath);
+    return 0;
+}

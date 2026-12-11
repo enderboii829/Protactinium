@@ -1,6 +1,24 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/mount.h>
+#include <sys/wait.h>
+
+
+static int run(const char *path, char *const argv[]) {
+  pid_t pid = fork();
+  if(pid == 0) {
+    execv(path,argv);
+    perror(path); //only if reach exec failed
+    _exit(127);
+
+  }
+
+  int status;
+  waitpid(pid, &status, 0);
+  return status;
+
+}
+
 
 int main(void) {
 	//mounts
@@ -8,6 +26,18 @@ int main(void) {
 	mount("sysfs", "/sys", "sysfs", 0, NULL);
 	mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
 	
+
+  //Wifi
+  
+
+  char *lo_up[] = {"ip", "link", "set", "lo", "up", NULL};
+  char *eth_up[] = {"ip", "link", "set", "eth0", "up", NULL};
+  char *dhcp[] = {"udhcpc", "-i", "eth0", "-q", NULL};
+
+  run("/bin/ip", lo_up);
+  run("/bin/ip", eth_up);
+  run("/bin/udhcpc", dhcp);
+
 
 	//silence
 	FILE *f = fopen("/proc/sys/kernel/printk", "w");

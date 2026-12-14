@@ -18,3 +18,4 @@ rootfs/init
 rootfs/dev/
 rootfs/proc/
 rootfs/sys/
+/thorium/root/

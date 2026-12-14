@@ -14,6 +14,7 @@
 #include "recipe.h"
 #include "sha256.h"
 #include "build.h"
+#include "install.h"
 
 #define TH_RECIPE_DIR "recipes"
 #define TH_CACHE_DIR  "cache"
@@ -164,7 +165,7 @@ int th_enter(const char *name)
     if (ensure_dir(TH_DB_DIR) != 0)
         return 1;
     char dbpath[1024];
-    snprintf(dbpath, sizeof(dbpath), "%s/%s.files", TH_DB_DIR, r.name);
+    snprintf(dbpath, sizeof(dbpath), "%s/%s.files.new", TH_DB_DIR, r.name);
 
     /* TODO 6: write the database file.
      *   - FILE *db = fopen(dbpath, "w"); on failure perror(dbpath) and return 1
@@ -190,6 +191,11 @@ int th_enter(const char *name)
 
 
 
-    printf("%s-%s: staged in %s, recorded in %s\n", r.name, r.version, stage_rel, dbpath);
+        printf("%s-%s: staged in %s\n", r.name, r.version, stage_rel);
+
+    if (th_install(r.name, stage, th_root()) != 0)
+        return 1;
+
+    printf("%s-%s: installed into %s\n", r.name, r.version, th_root());
     return 0;
 }

@@ -2,12 +2,14 @@
 #include <getopt.h>
 #include <stdio.h>
 #include "enter.h"
+#include "install.h"
 
 static void usage(void)
 {
     fputs("usage: th -e <package>\n"
           "       th -r <package>\n"
-          "       th -h\n", stderr);
+          "       th -h\n"
+          "installs into $TH_ROOT (default: ./root)\n", stderr);
 }
 
 int main(int argc, char **argv)
@@ -25,8 +27,7 @@ int main(int argc, char **argv)
         case 'e':
             return th_enter(optarg);
         case 'r':
-            printf("would remove: %s\n", optarg);
-            return 0;
+            return th_remove(optarg, th_root());
         case 'h':
             usage();
             return 0;

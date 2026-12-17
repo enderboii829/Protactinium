@@ -85,10 +85,14 @@ int th_build(const recipe *r, const char *srcdir, const char *stagedir)
 }
 
 /* Recursive helper: list everything under root/rel. rel is "" for the top. */
-static int walk(const char *root, const char *rel, FILE *out)
-{
+/* Recursive helper: list everything under root/rel. rel is "" for the top. */
+static int walk(const char *root, const char *rel, FILE *out) {
     char dirpath[PATH_MAX];
-    snprintf(dirpath, sizeof(dirpath), "%s/%s", root, rel);
+    int dn = snprintf(dirpath, sizeof(dirpath), "%s/%s", root, rel);
+    if (dn < 0 || (size_t)dn >= sizeof(dirpath)) {
+        fprintf(stderr, "th: path too long\n");
+        return 1;
+    }
 
     DIR *d = opendir(dirpath);
     if (!d) {
@@ -102,28 +106,47 @@ static int walk(const char *root, const char *rel, FILE *out)
             continue;
 
         char relpath[PATH_MAX], full[PATH_MAX];
+        int n;
         if (rel[0])
-            snprintf(relpath, sizeof(relpath), "%s/%s", rel, e->d_name);
+            n = snprintf(relpath, sizeof(relpath), "%s/%s", rel, e->d_name);
         else
-            snprintf(relpath, sizeof(relpath), "%s", e->d_name);
-        snprintf(full, sizeof(full), "%s/%s", root, relpath);
-
-        struct stat st;
-
-        if(lstat(full, &st) != 0) {
-            perror(full);
+            n = snprintf(relpath, sizeof(relpath), "%s", e->d_name);
+        if (n < 0 || (size_t)n >= sizeof(relpath)) {
+            fprintf(stderr, "th: path too long\n");
             closedir(d);
             return 1;
         }
 
-        if(S_ISDIR(st.st_mode)) {
-            if (walk(root, relpath, out) != 0) {
-                closedir(d);
-                return 1;
-            }
-        } else {
+        n = snprintf(full, sizeof(full), "%s/%s", root, relpath);
+        if (n < 0 || (size_t)n >= sizeof(full)) {
+            fprintf(stderr, "th: path too long\n");
+            closedir(d);
+            return 1;
+        }
+
+        /* TODO 4: look at what this entry is.
+         *   struct stat st;
+         *   - call lstat(full, &st); if it fails: perror(full), closedir(d), return 1
+         *   - if S_ISDIR(st.st_mode): recurse with walk(root, relpath, out); if that
+         *     returns nonzero, closedir(d) and return 1
+         *   - otherwise (a file or a symlink): fprintf(out, "%s\n", relpath)
+         * Use lstat, not stat: stat follows symlinks, and a symlink pointing at a
+         * directory must be listed as one entry, not walked into. */
+	struct stat st;
+	if (lstat(full, &st) == -1) {
+		perror(full);
+		closedir(d);
+		return 1;
+	}
+	if (S_ISDIR(st.st_mode)) {
+		if(walk(root, relpath, out) != 0) {
+			closedir(d);
+			return 1;
+		} 
+	} else {
             fprintf(out, "%s\n", relpath);
         }
+
     }
 
     closedir(d);

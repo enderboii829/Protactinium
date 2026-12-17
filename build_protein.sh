@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# build_protein.sh (v2) - build the Protactinium disk image from the sysroot
+# build_protein.sh (v3) - build the Protactinium disk image from the sysroot
 #   sysroot (build/sysroot) -> staging copy (build/image-root) -> GPT disk: ESP + ext4 root + GRUB
+# Works on Arch/CachyOS and Fedora: it does not use grub-install/grub2-install,
+# it builds the EFI boot image itself with grub-mkimage / grub2-mkimage.
 # Usage: ./build_protein.sh      (leave pa_chroot.sh first, so nothing is mounted inside the sysroot)
 set -euo pipefail
 
@@ -22,7 +24,20 @@ trap cleanup EXIT
 # --- sanity checks -----------------------------------------------------------
 [ -f "$KERNEL" ] || { echo "Kernel not found: $KERNEL (build it first)"; exit 1; }
 [ -x "$PA/usr/lib/systemd/systemd" ] || { echo "systemd not found in the sysroot"; exit 1; }
-command -v rsync >/dev/null || { echo "rsync is missing: sudo pacman -S rsync"; exit 1; }
+command -v rsync >/dev/null || { echo "rsync is missing (install it with your package manager)"; exit 1; }
+
+MKIMAGE=$(command -v grub-mkimage || command -v grub2-mkimage) || {
+    echo "grub-mkimage / grub2-mkimage not found."
+    echo "Fedora: run  dnf provides '*/grub2-mkimage'  and install the package it names."
+    exit 1
+}
+GRUB_MODDIR=/usr/lib/grub/x86_64-efi
+[ -d "$GRUB_MODDIR" ] || {
+    echo "GRUB EFI modules not found in $GRUB_MODDIR"
+    echo "Fedora: sudo dnf install grub2-efi-x64-modules"
+    exit 1
+}
+
 for d in dev/pts dev proc sys run; do
     if mountpoint -q "$PA/$d"; then
         echo "$PA/$d is still mounted. Exit pa_chroot.sh first."
@@ -55,20 +70,38 @@ parted -s "$IMG" mklabel gpt \
 LOOP=$(sudo losetup -fP --show "$IMG")
 echo "==> Using $LOOP"
 sudo mkfs.fat -F32 "${LOOP}p1" >/dev/null
-sudo mke2fs -q -t ext4 -F -O ^orphan_file,^metadata_csum_seed -d "$STAGE" "${LOOP}p2"
+
+# GRUB can't read some newer ext4 features, so switch them off. Older e2fsprogs
+# don't know those names, so fall back to plain options if the first try fails.
+if ! sudo mke2fs -q -t ext4 -F -O ^orphan_file,^metadata_csum_seed -d "$STAGE" "${LOOP}p2" 2>/dev/null; then
+    sudo mke2fs -q -t ext4 -F -d "$STAGE" "${LOOP}p2"
+fi
 
 # --- kernel + GRUB -----------------------------------------------------------
 sudo mkdir -p "$MNT"
 sudo mount "${LOOP}p2" "$MNT"
-sudo mkdir -p "$MNT/boot/efi"
+sudo mkdir -p "$MNT/boot/efi" "$MNT/boot/grub"
 sudo mount "${LOOP}p1" "$MNT/boot/efi"
+sudo mkdir -p "$MNT/boot/efi/EFI/BOOT"
 
 echo "==> Installing kernel and GRUB"
 sudo cp "$KERNEL" "$MNT/boot/vmlinuz"
-sudo grub-install --target=x86_64-efi \
-    --efi-directory="$MNT/boot/efi" \
-    --boot-directory="$MNT/boot" \
-    --removable >/dev/null
+
+# The EFI program finds the root partition by UUID, then reads /boot/grub/grub.cfg from it.
+UUID=$(sudo blkid -s UUID -o value "${LOOP}p2")
+EMBED=$(mktemp)
+cat > "$EMBED" <<EOF
+search --no-floppy --fs-uuid --set=root $UUID
+set prefix=(\$root)/boot/grub
+configfile \$prefix/grub.cfg
+EOF
+
+sudo "$MKIMAGE" -O x86_64-efi -d "$GRUB_MODDIR" \
+    -o "$MNT/boot/efi/EFI/BOOT/BOOTX64.EFI" \
+    -c "$EMBED" -p /boot/grub \
+    part_gpt fat ext2 normal linux configfile search search_fs_uuid \
+    serial terminal echo test all_video boot
+rm -f "$EMBED"
 
 sudo tee "$MNT/boot/grub/grub.cfg" >/dev/null <<'EOF'
 serial --speed=115200

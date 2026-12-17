@@ -28,7 +28,13 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
 - [x] Phase 4: boot from a disk image (ext4 + bootloader)
 - [X] Phase 5: systemd as PID 1 (needs glibc)
       - [x] Own toolchain: binutils/gcc/glibc/libstdc++ bootstrapped, chroot into build/sysroot
-- [ ] Phase 6: Thorium (fetch, verify, extract, install, deps)
+- [x] Phase 6: Thorium (fetch, verify, extract, install, deps)
+  - [x] Phase 6a: Thorium M1 own SHA-256 (sha256.c, thsum)
+  - [x] Phase 6b: Thorium M2 libcurl fetch to .part then rename, verify (fetch.c, thfetch)
+  - [x] Phase 6c: Thorium M3 recipe parser with validation (recipe.c, threcipe)
+  - [x] Phase 6d: Thorium M4 th -e: load recipe, cache, verify, unpack via fork/exec
+  - [x] Phase 6e: Thorium M5 configure/make/make install into stage/, record files in db/
+  - [x] Phase 6f: Thorium M6 install into a root, conflict check, th -r
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
@@ -45,6 +51,12 @@ cd ~/protein/rootfs && find . ! -name '*.c' | cpio -o -H newc | gzip > ../initra
 ./pa_chroot.sh          # enter the sysroot (mounts /dev /proc /sys, unmounts on exit)
 ./build_protein.sh      # stage sysroot -> disk image (ESP + ext4 + GRUB); exit the chroot first
 ./launch_protein.sh -m 2G
+
+cd ~/protein/thorium && make                 # build th, thsum, thfetch, threcipe
+./th -e gperf                                # fetch, verify, unpack, build, stage, record
+make clean && make CFLAGS="-std=c17 -D_POSIX_C_SOURCE=200809L -g -fsanitize=address,undefined"  # sanitizers
+strace -f ./th -e gperf 2>&1 | less          # every system call
+git check-ignore -v <path>                   # which .gitignore rule matches
 
 
 ```
@@ -64,8 +76,25 @@ end
       Rebuild with musl at baseline x86-64, then test with `-cpu qemu64`.
 - [x] Fix "can't access tty; job control turned off": change execl in init.c to
       execl("/bin/setsid", "setsid", "/bin/cttyhack", "/bin/sh", (char *)NULL);
+- [ ] build.c: compile step label should say "compiling"; check snprintf returns in walk().
+- [ ] Rebuild with musl at baseline x86-64 (init currently built with the CachyOS libc).
+- [ ] Build Thorium inside the Protactinium chroot with our own gcc, set TH_ROOT=/ there.
+- [ ] Real logins (shadow), hardware (PipeWire, BlueZ, iwd), GUI, in that order.
 ## Concepts learned
-
+- SHA-256: 64-byte blocks, big-endian words, 64 rounds, padding (0x80, zeros, 64-bit bit-length).
+- Test hashes at every size around block boundaries (0..200), not just a few samples.
+- libcurl: easy handle (init, setopt, perform, cleanup). Download to .part, rename when complete.
+- CURLOPT_FAILONERROR makes HTTP 4xx/5xx a failure. Restrict protocols (http,https only).
+- A bug can be a duplicated line: a second curl_easy_perform appended the file twice.
+  Count calls with grep, and use CURLOPT_VERBOSE to see requests.
+- fgets + strchr('=') parsing; snprintf returns the WANTED length, n >= size means truncated.
+- if without braces controls only the next statement. Always use braces.
+- Strip loop order: write '\0' first, then shrink len ("cut first, count after").
+- fork/execvp/waitpid; _exit in the child; argv arrays end with NULL; chdir before exec for run-in-dir.
+- Names and paths from files or the command line are untrusted: reject '/', ".", "..".
+- DESTDIR must be an absolute path. Stage first, install later. lstat, not stat, for symlinks.
+- Build in separate steps, each with its own argv array; check each step's exit status.
+- Verify a package manager fails safely: broken build leaves no record, bad name is rejected.
 - `.o`: one compiled C file. `.a`: archive of `.o` files. Linker joins them.
 - `[M]` in kernel build output: built as a loadable module, not built in.
 - PID 1 must never exit, or the kernel panics.
@@ -100,21 +129,26 @@ end
 
 ## Log
 
-    ### 2026-12-05(evening)
-     - Set up toolchain on CachyOS, built kernel, booted own `init` in QEMU.
-     - Hit invalid opcode panic (libc built for newer CPU). Worked with `-cpu host`.
-     - Static busybox from CachyOS into rootfs/bin. Init now mounts proc/sys/dev and
+  ### 2026-12-05(evening)
+   - Set up toolchain on CachyOS, built kernel, booted own `init` in QEMU.
+   - Hit invalid opcode panic (libc built for newer CPU). Worked with `-cpu host`.
+   - Static busybox from CachyOS into rootfs/bin. Init now mounts proc/sys/dev and
          execs /bin/sh.
-     - Fixed dead symlinks (absolute -> relative). Got a working shell in QEMU.
-     - Note: fish uses `for ...; end`, not bash's `do ... done`.
-     - Booted from a partitioned UEFI disk with GRUB, in QEMU with OVMF.
-     - Debugged GRUB "unknown filesystem" (ext4 features) and "job control turned off" (stale init).
-     - Added build_protein.sh and launch_protein.sh.
+   - Fixed dead symlinks (absolute -> relative). Got a working shell in QEMU.
+   - Note: fish uses `for ...; end`, not bash's `do ... done`.
+   - Booted from a partitioned UEFI disk with GRUB, in QEMU with OVMF.
+   - Debugged GRUB "unknown filesystem" (ext4 features) and "job control turned off" (stale init).
+   - Added build_protein.sh and launch_protein.sh.
 
 ### 2026-12-07
 - Built toolchain, userland, Python, meson/ninja, libs, systemd 262.2, D-Bus 1.16.4.
 - First boot into sysd: all units OK.
 
+### 2026-12-08 to 2026-12-10
+- Wrote SHA-256 from the spec, verified against sha256sum for sizes 0..200 and a 1.8 MB file.
+- libcurl fetch, recipe parser, th -e pipeline (fetch, verify, unpack, build, stage, record).
+- Debugged: doubled download (duplicate curl_easy_perform), missing make install step,
+  .gitignore pattern swallowing thorium/src (anchor patterns with a leading /).
 
 ## Questions / bugs
 - Networking: what does the kernel need, and what does busybox provide (udhcpc)?

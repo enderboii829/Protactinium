@@ -181,6 +181,7 @@ int th_enter(const char *name)
         return 1;
     }
     fprintf(db, "version=%s\n", r.version);
+    fprintf(db, "deps=%s\n", r.deps);
     int list_rc = th_list_files(stage, db);
     int close_rc = fclose(db);
     if (list_rc != 0 || close_rc != 0) {

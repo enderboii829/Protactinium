@@ -12,7 +12,8 @@ const char *th_root(void);
 int th_install(const char *name, const char *stagedir, const char *root);
 
 /* Delete every file recorded for the package, prune empty directories, and
- * delete its record. Returns 0 on success. */
-int th_remove(const char *name, const char *root);
+ * delete its record. Refuses if an installed package depends on it, unless
+ * force is set. Returns 0 on success. */
+int th_remove(const char *name, const char *root, int force);
 
 #endif

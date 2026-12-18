@@ -1,0 +1,44 @@
+# Protactinium (codename: protein)
+
+
+
+Protactinium, Protractor for short, a fully customizable user compliant OS that is a daily driver no trolling :p with its own package manager and stuff (yet to add)
+
+## Status
+
+Early. Booting to a systemd shell in QEMU works. The package manager (Thorium, `th`)
+can fetch, verify, build, install, and remove packages, and handles dependencies.
+
+Ill host on github pages for now and prob move if i can get some money or investment from family and stuff. Next thing is prob working on GUI and driver support.
+
+## How it fits together
+
+    kernel -> glibc -> own gcc -> userland -> systemd -> Thorium (th)
+
+| Piece | What it does |
+|---|---|
+| `pa_chroot.sh` | enter the sysroot (`build/sysroot`) to build packages with the system's own compiler |
+| `build_protein.sh` | turn the sysroot into a bootable UEFI disk image |
+| `launch_protein.sh` | boot that image in QEMU |
+| `thorium/` | the package manager, in C |
+| `config/kernel.config` | the kernel configuration |
+| `NOTES.md` | the build log: every step, and what went wrong and why |
+
+## Building Thorium
+
+    cd thorium
+    make
+    ./th -e gperf -n     # show what would be installed
+    ./th -e gperf        # fetch, verify, build, install into ./root
+    ./th -r gperf        # remove
+
+Needs gcc, make, pkg-config and libcurl development files.
+`th` installs into `$TH_ROOT` (default `./root`), never into `/` unless you ask.
+
+## Why a new distro?
+
+I just felt bored one day lol ;)
+
+## Licence
+
+GPL-3.0-or-later. See `LICENSE`. The kernel and other upstream software keep their own licences.

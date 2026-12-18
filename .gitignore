@@ -19,3 +19,4 @@ rootfs/dev/
 rootfs/proc/
 rootfs/sys/
 /thorium/root/
+/dist/

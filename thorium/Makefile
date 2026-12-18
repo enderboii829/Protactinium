@@ -3,7 +3,7 @@ CFLAGS    = -std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O2 -g
 CURL_LIBS = $(shell pkg-config --libs libcurl)
 HEADERS   = $(wildcard src/*.h)
 
-TH_OBJS = src/main.o src/enter.o src/build.o src/install.o src/util.o src/exec.o src/fetch.o src/recipe.o src/sha256.o
+TH_OBJS = src/main.o src/deps.o src/enter.o src/build.o src/install.o src/util.o src/exec.o src/fetch.o src/recipe.o src/sha256.o
 
 all: th thsum thfetch threcipe
 

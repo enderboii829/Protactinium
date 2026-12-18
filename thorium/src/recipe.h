@@ -3,6 +3,9 @@
 
 #define TH_LONG 512
 
+#define TH_RECIPE_DIR "recipes"
+
+
 typedef struct {
     char name[64];
     char version[64];

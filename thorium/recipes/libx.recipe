@@ -1,0 +1,5 @@
+name=libx
+version=1
+source=http://example.invalid/libx-1.tar.gz
+sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+deps=libz

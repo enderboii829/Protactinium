@@ -1,0 +1,5 @@
+name=selfy
+version=1
+source=http://example.invalid/selfy-1.tar.gz
+sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+deps=selfy

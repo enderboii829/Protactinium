@@ -1,0 +1,5 @@
+name=cb
+version=1
+source=http://example.invalid/cb-1.tar.gz
+sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+deps=cc

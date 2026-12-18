@@ -1,0 +1,5 @@
+name=ca
+version=1
+source=http://example.invalid/ca-1.tar.gz
+sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+deps=cb

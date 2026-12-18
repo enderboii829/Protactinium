@@ -1,0 +1,5 @@
+name=evil
+version=1
+source=http://example.invalid/evil-1.tar.gz
+sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+deps=../x

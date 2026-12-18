@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # build_protein.sh (v3) - build the Protactinium disk image from the sysroot
 #   sysroot (build/sysroot) -> staging copy (build/image-root) -> GPT disk: ESP + ext4 root + GRUB
 # Works on Arch/CachyOS and Fedora: it does not use grub-install/grub2-install,

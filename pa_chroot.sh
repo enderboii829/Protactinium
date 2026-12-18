@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # pa_chroot.sh - enter the Protactinium sysroot (mounts /dev /proc /sys, unmounts on exit)
 # Usage: ./pa_chroot.sh
 set -euo pipefail

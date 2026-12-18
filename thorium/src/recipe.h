@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef TH_RECIPE_H
 #define TH_RECIPE_H
 

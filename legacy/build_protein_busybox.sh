@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # build_protein.sh - rebuild the Protactinium disk image (UEFI + GRUB + ext4 root)
 # Usage: ./build_protein.sh
 set -euo pipefail

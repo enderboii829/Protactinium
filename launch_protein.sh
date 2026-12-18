@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # launch_protein.sh (v2) - boot the Protactinium disk image in QEMU (UEFI)
 # Finds the OVMF firmware on Arch/CachyOS, Fedora and Debian/Ubuntu.
 # Usage: ./launch_protein.sh [extra qemu args]      Exit QEMU: Ctrl+A then X

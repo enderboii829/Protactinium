@@ -19,5 +19,8 @@ int main(int argc, char **argv)
     printf("sha256:    %s\n", r.sha256);
     printf("deps:      [%s]\n", r.deps);
     printf("configure: [%s]\n", r.configure);
+    printf("type:      %s\n", r.type[0] ? r.type : "autotools");
+    printf("meson_options: [%s]\n", r.meson_options);
+    printf("make_args: [%s]\n", r.make_args);
     return 0;
 }

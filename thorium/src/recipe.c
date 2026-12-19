@@ -74,10 +74,13 @@ int recipe_load(const char *path, recipe *r)
         int bad;
         if      (strcmp(key, "name") == 0)    bad = set_field(r->name, sizeof(r->name), val);
         else if (strcmp(key, "version") == 0) bad = set_field(r->version, sizeof(r->version), val);
+        else if (strcmp(key, "type") == 0)    bad = set_field(r->type, sizeof(r->type), val);
         else if (strcmp(key, "source") == 0) bad = set_field(r->source, sizeof(r->source), val);
         else if (strcmp(key, "sha256") == 0) bad = set_field(r->sha256, sizeof(r->sha256), val);
         else if (strcmp(key, "deps") == 0) bad = set_field(r->deps, sizeof(r->deps), val);
         else if (strcmp(key, "configure") == 0) bad = set_field(r->configure, sizeof(r->configure), val);
+        else if (strcmp(key, "meson_options") == 0) bad = set_field(r->meson_options, sizeof(r->meson_options), val);
+        else if (strcmp(key, "make_args") == 0) bad = set_field(r->make_args, sizeof(r->make_args), val);
         else {
             fprintf(stderr, "%s:%d: unknown key '%s'\n", path, lineno, key);
             fclose(f);
@@ -110,6 +113,12 @@ int recipe_load(const char *path, recipe *r)
         fprintf(stderr, "%s: sha256 must be 64 lowercase hex characters\n", path);
         return 1;
      }
+    if (r->type[0] != '\0' &&
+        strcmp(r->type, "autotools") != 0 && strcmp(r->type, "meson") != 0 &&
+        strcmp(r->type, "make") != 0 && strcmp(r->type, "wheel") != 0) {
+        fprintf(stderr, "%s: type must be autotools, meson, make, or wheel\n", path);
+        return 1;
+    }
 
     return 0;
 }

@@ -7,10 +7,13 @@
 typedef struct {
     char name[64];
     char version[64];
+    char type[32];
     char source[TH_LONG];
     char sha256[65];
     char deps[TH_LONG];
     char configure[TH_LONG];
+    char meson_options[TH_LONG];
+    char make_args[TH_LONG];
 } recipe;
 
 

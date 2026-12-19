@@ -39,8 +39,8 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
     - Layout: `repo/recipes/*.recipe`; override with `TH_RECIPE_DIR`; configure the repo URL with `TH_REPO_URL`
     - Trust: package source tarballs are hash-checked, but the recipe set is trusted. Protect the repo with 2FA; later add branch protection and a signed index verified by `th`.
     - Never replace a working set with an unchecked one: unpack into `repo.new`, validate, then rename.
-  - [ ] Next: add recipe build types (Meson, plain Make, wheels), so more of the system becomes recipes
-  - [ ] Then: build curl and a TLS library inside the chroot by hand, build Thorium there, and run `th -u`
+  - [x] Recipe build types: Autotools (default), Meson, plain Make, and Python wheels
+  - [ ] Next: build curl and a TLS library inside the chroot by hand, build Thorium there, and run `th -u`
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
@@ -153,7 +153,8 @@ end
 ### 2026-12-18
 - Completed Phase 6i: created and seeded Americium with gperf and m4; Thorium's `th -u` fetches its HTTPS branch tarball, validates recipe files, and swaps the set with rollback on failure.
 - Verified the update, repeated swap, HTTP refusal, failed-download preservation, bad-recipe rejection and preservation, and `TH_RECIPE_DIR` override.
-- After 6i, add Meson, plain Make, and wheel recipe build types; then build curl, TLS, and Thorium inside the chroot and run `th -u` there.
+- Added optional `type=` support for Autotools (the default), Meson, plain Make, and Python wheel builds; added `meson_options=` and `make_args=` recipe fields.
+- Next, build curl and a TLS library inside the chroot by hand, then build Thorium there and run `th -u`.
 
 ### 2026-12-08 to 2026-12-10
 - Wrote SHA-256 from the spec, verified against sha256sum for sizes 0..200 and a 1.8 MB file.

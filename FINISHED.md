@@ -50,7 +50,7 @@ This file summarizes your completed project milestones from `NOTES.md`, your dir
 
 ### Published commits
 
-- Protactinium: `56030b9` (`th -u`), `83e006c` (Phase 6i notes), `f5b9552` (recipe build types), `e1f5720` (build-type checks in notes).
+- Protactinium: `56030b9` (`th -u`), `83e006c` (Phase 6i notes), `f5b9552` (recipe build types), `e1f5720` (build-type checks), `3754ddf` (OpenSSL/curl bootstrap notes).
 - Americium: `381421a` (initial recipes and guide), `cba162c` and `a6aeb5c` (build-type documentation).
 
 ## Remaining roadmap

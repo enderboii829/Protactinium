@@ -35,12 +35,12 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Phase 6d: Thorium M4 th -e: load recipe, cache, verify, unpack via fork/exec
   - [x] Phase 6e: Thorium M5 configure/make/make install into stage/, record files in db/
   - [x] Phase 6f: Thorium M6 install into a root, conflict check, th -r
-  - [x] Phase 6i: Americium recipe repository; `th -u` fetches the GitHub branch tarball over HTTPS, checks every recipe, then swaps the validated set into `repo/`
-    - Layout: `repo/recipes/*.recipe`; configure with `TH_RECIPE_DIR` and `TH_REPO_URL`
-    - Safety: unpack to `repo.new`, validate all recipes, and only then replace the current set
-    - Trust: package source tarballs are checked against recipe hashes, but the recipe set itself is trusted; protect the repo with 2FA, then add branch protection and a signed index verified by `th`
-  - [ ] Add Thorium recipe build types: Meson, plain Make, and Python wheels
-  - [ ] Build curl and a TLS library inside the chroot by hand, then build Thorium there and run `th -u`
+  - [x] Phase 6i: recipes moved to their own repo (Americium); `th -u` downloads the GitHub branch tarball over HTTPS, checks every recipe, then swaps it into `repo/`
+    - Layout: `repo/recipes/*.recipe`; override with `TH_RECIPE_DIR`; configure the repo URL with `TH_REPO_URL`
+    - Trust: package source tarballs are hash-checked, but the recipe set is trusted. Protect the repo with 2FA; later add branch protection and a signed index verified by `th`.
+    - Never replace a working set with an unchecked one: unpack into `repo.new`, validate, then rename.
+  - [ ] Next: add recipe build types (Meson, plain Make, wheels), so more of the system becomes recipes
+  - [ ] Then: build curl and a TLS library inside the chroot by hand, build Thorium there, and run `th -u`
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)

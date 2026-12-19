@@ -1,5 +1,0 @@
-name=cc
-version=1
-source=http://example.invalid/cc-1.tar.gz
-sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-deps=ca

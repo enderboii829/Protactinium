@@ -76,7 +76,11 @@ static int visit(const char *name, plan *p, char stack[][TH_MAX_NAME], int depth
     }
 
     char path[1024];
-    snprintf(path, sizeof(path), "%s/%s.recipe", TH_RECIPE_DIR, name);
+    int path_len = snprintf(path, sizeof(path), "%s/%s.recipe", th_recipe_dir(), name);
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "th: recipe path is too long\n");
+        return 1;
+    }
 
     recipe r;
     if (recipe_load(path, &r) != 0)

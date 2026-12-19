@@ -1,5 +1,0 @@
-name=libz
-version=1
-source=http://example.invalid/libz-1.tar.gz
-sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-deps=

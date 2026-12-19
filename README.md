@@ -28,12 +28,30 @@ Ill host on github pages for now and prob move if i can get some money or invest
 
     cd thorium
     make
+    ./th -u             # download the recipe set from Americium
     ./th -e gperf -n     # show what would be installed
     ./th -e gperf        # fetch, verify, build, install into ./root
     ./th -r gperf        # remove
 
 Needs gcc, make, pkg-config and libcurl development files.
 `th` installs into `$TH_ROOT` (default `./root`), never into `/` unless you ask.
+
+## Americium recipe repository
+
+Americium is Protactinium's package recipe repository, named in keeping with the project's element-based naming style and used by Thorium (`th`).
+
+One file per package, `recipes/<name>.recipe`, with `key=value` per line and `#` for comments.
+
+| key | meaning |
+|---|---|
+| `name` | package name, must match the file name |
+| `version` | upstream version |
+| `source` | upstream tarball URL (HTTPS preferred) |
+| `sha256` | SHA-256 of that tarball, 64 lowercase hex characters |
+| `deps` | space-separated package names that must be installed first |
+| `configure` | arguments passed to `./configure` |
+
+Get the hash from the upstream's published checksum or signature, not from your own download.
 
 ## Why a new distro?
 

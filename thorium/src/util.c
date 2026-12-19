@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <stdlib.h>
 #include <string.h>
 #include "util.h"
 
@@ -30,4 +31,10 @@ int th_safe_relpath(const char *s)
         p += len + 1;
     }
     return 1;
+}
+
+const char *th_recipe_dir(void)
+{
+    const char *d = getenv("TH_RECIPE_DIR");
+    return (d && d[0]) ? d : "repo/recipes";
 }

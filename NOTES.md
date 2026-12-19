@@ -35,6 +35,12 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Phase 6d: Thorium M4 th -e: load recipe, cache, verify, unpack via fork/exec
   - [x] Phase 6e: Thorium M5 configure/make/make install into stage/, record files in db/
   - [x] Phase 6f: Thorium M6 install into a root, conflict check, th -r
+  - [x] Phase 6i: Americium recipe repository; `th -u` fetches the GitHub branch tarball over HTTPS, checks every recipe, then swaps the validated set into `repo/`
+    - Layout: `repo/recipes/*.recipe`; configure with `TH_RECIPE_DIR` and `TH_REPO_URL`
+    - Safety: unpack to `repo.new`, validate all recipes, and only then replace the current set
+    - Trust: package source tarballs are checked against recipe hashes, but the recipe set itself is trusted; protect the repo with 2FA, then add branch protection and a signed index verified by `th`
+  - [ ] Add Thorium recipe build types: Meson, plain Make, and Python wheels
+  - [ ] Build curl and a TLS library inside the chroot by hand, then build Thorium there and run `th -u`
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
@@ -143,6 +149,11 @@ end
 ### 2026-12-07
 - Built toolchain, userland, Python, meson/ninja, libs, systemd 262.2, D-Bus 1.16.4.
 - First boot into sysd: all units OK.
+
+### 2026-12-18
+- Completed Phase 6i: created and seeded Americium with gperf and m4; Thorium's `th -u` fetches its HTTPS branch tarball, validates recipe files, and swaps the set with rollback on failure.
+- Verified the update, repeated swap, HTTP refusal, failed-download preservation, bad-recipe rejection and preservation, and `TH_RECIPE_DIR` override.
+- After 6i, add Meson, plain Make, and wheel recipe build types; then build curl, TLS, and Thorium inside the chroot and run `th -u` there.
 
 ### 2026-12-08 to 2026-12-10
 - Wrote SHA-256 from the spec, verified against sha256sum for sizes 0..200 and a 1.8 MB file.

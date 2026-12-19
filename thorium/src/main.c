@@ -3,20 +3,24 @@
 #include <stdio.h>
 #include "deps.h"
 #include "install.h"
+#include "update.h"
 
 static void usage(void)
 {
-    fputs("usage: th -e <package> [-n]\n"
+    fputs("usage: th -u\n"
+          "       th -e <package> [-n]\n"
           "       th -r <package> [-f]\n"
           "       th -h\n"
           "  -n, --dry-run   with -e: show what would be installed, install nothing\n"
           "  -f, --force     with -r: remove even if another package needs it\n"
-          "installs into $TH_ROOT (default: ./root)\n", stderr);
+          "  -u, --update    download the recipe repository ($TH_REPO_URL, https only)\n"
+          "installs into $TH_ROOT (default: ./root); recipes: $TH_RECIPE_DIR (default: repo/recipes)\n", stderr);
 }
 
 int main(int argc, char **argv)
 {
     static const struct option longopts[] = {
+        {"update",  no_argument,       NULL, 'u'},
         {"enter",   required_argument, NULL, 'e'},
         {"remove",  required_argument, NULL, 'r'},
         {"dry-run", no_argument,       NULL, 'n'},
@@ -26,11 +30,14 @@ int main(int argc, char **argv)
     };
 
     const char *enter = NULL, *remove_pkg = NULL;
-    int dry_run = 0, force = 0;
+    int dry_run = 0, force = 0, update = 0;
     int opt;
 
-    while ((opt = getopt_long(argc, argv, "e:r:nfh", longopts, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "ue:r:nfh", longopts, NULL)) != -1) {
         switch (opt) {
+        case 'u':
+            update = 1;
+            break;
         case 'e':
             enter = optarg;
             break;
@@ -52,10 +59,12 @@ int main(int argc, char **argv)
         }
     }
 
-    if (enter && remove_pkg) {
-        fputs("th: use either -e or -r, not both\n", stderr);
+    if ((update + (enter != NULL) + (remove_pkg != NULL)) > 1) {
+        fputs("th: use only one of -u, -e and -r\n", stderr);
         return 1;
     }
+    if (update)
+        return th_update();
     if (enter)
         return th_enter_with_deps(enter, dry_run);
     if (remove_pkg)

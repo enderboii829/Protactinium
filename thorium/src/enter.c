@@ -15,8 +15,8 @@
 #include "sha256.h"
 #include "build.h"
 #include "install.h"
+#include "util.h"
 
-#define TH_RECIPE_DIR "recipes"
 #define TH_CACHE_DIR  "cache"
 #define TH_BUILD_DIR  "build"
 #define TH_STAGE_DIR  "stage"
@@ -61,7 +61,11 @@ int th_enter(const char *name)
     }
 
     char path[1024];
-    snprintf(path, sizeof(path), "%s/%s.recipe", TH_RECIPE_DIR, name);
+    int path_len = snprintf(path, sizeof(path), "%s/%s.recipe", th_recipe_dir(), name);
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "th: recipe path is too long\n");
+        return 1;
+    }
 
     recipe r;
     if (recipe_load(path, &r) != 0) {

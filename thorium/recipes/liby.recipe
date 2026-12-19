@@ -1,5 +1,0 @@
-name=liby
-version=1
-source=http://example.invalid/liby-1.tar.gz
-sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-deps=libz

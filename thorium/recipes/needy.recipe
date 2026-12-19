@@ -1,5 +1,0 @@
-name=needy
-version=1
-source=http://example.invalid/needy-1.tar.gz
-sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-deps=ghost

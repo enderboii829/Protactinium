@@ -154,6 +154,7 @@ end
 - Completed Phase 6i: created and seeded Americium with gperf and m4; Thorium's `th -u` fetches its HTTPS branch tarball, validates recipe files, and swaps the set with rollback on failure.
 - Verified the update, repeated swap, HTTP refusal, failed-download preservation, bad-recipe rejection and preservation, and `TH_RECIPE_DIR` override.
 - Added optional `type=` support for Autotools (the default), Meson, plain Make, and Python wheel builds; added `meson_options=` and `make_args=` recipe fields.
+- Built Thorium and exercised temporary package fixtures for default Autotools, plain Make, Meson staging, wheel staging, and invalid build-type rejection. Meson/Ninja and pip were unavailable on the host, so their command dispatch and staging were checked with mock tools.
 - Next, build curl and a TLS library inside the chroot by hand, then build Thorium there and run `th -u`.
 
 ### 2026-12-08 to 2026-12-10

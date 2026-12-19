@@ -40,7 +40,7 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
     - Trust: package source tarballs are hash-checked, but the recipe set is trusted. Protect the repo with 2FA; later add branch protection and a signed index verified by `th`.
     - Never replace a working set with an unchecked one: unpack into `repo.new`, validate, then rename.
   - [x] Recipe build types: Autotools (default), Meson, plain Make, and Python wheels
-  - [ ] Next: build curl and a TLS library inside the chroot by hand, build Thorium there, and run `th -u`
+  - [x] Built OpenSSL and curl in the sysroot, built Thorium with the sysroot compiler, and ran `th -u` successfully there
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
@@ -82,9 +82,8 @@ end
       Rebuild with musl at baseline x86-64, then test with `-cpu qemu64`.
 - [x] Fix "can't access tty; job control turned off": change execl in init.c to
       execl("/bin/setsid", "setsid", "/bin/cttyhack", "/bin/sh", (char *)NULL);
-- [ ] build.c: compile step label should say "compiling"; check snprintf returns in walk().
 - [ ] Rebuild with musl at baseline x86-64 (init currently built with the CachyOS libc).
-- [ ] Build Thorium inside the Protactinium chroot with our own gcc, set TH_ROOT=/ there.
+- [x] Build Thorium inside the Protactinium root with our own gcc; verified `TH_ROOT=/` dry-run planning.
 - [ ] Real logins (shadow), hardware (PipeWire, BlueZ, iwd), GUI, in that order.
 ## Concepts learned
 - SHA-256: 64-byte blocks, big-endian words, 64 rounds, padding (0x80, zeros, 64-bit bit-length).
@@ -155,7 +154,10 @@ end
 - Verified the update, repeated swap, HTTP refusal, failed-download preservation, bad-recipe rejection and preservation, and `TH_RECIPE_DIR` override.
 - Added optional `type=` support for Autotools (the default), Meson, plain Make, and Python wheel builds; added `meson_options=` and `make_args=` recipe fields.
 - Built Thorium and exercised temporary package fixtures for default Autotools, plain Make, Meson staging, wheel staging, and invalid build-type rejection. Meson/Ninja and pip were unavailable on the host, so their command dispatch and staging were checked with mock tools.
-- Next, build curl and a TLS library inside the chroot by hand, then build Thorium there and run `th -u`.
+- Downloaded and verified OpenSSL 3.5.10 (official SHA-256 and PGP signature) and curl 8.24.0 (PGP signature); built both with the sysroot GCC using baseline x86-64 flags.
+- Installed OpenSSL, libcurl, curl, headers and pkg-config metadata in the sysroot; copied in the host CA bundle for bootstrap HTTPS.
+- Built Thorium in a bubblewrap root view of the sysroot, ran `th -u` to fetch two Americium recipes, and confirmed the gperf dry-run plan. A real HTTPS download followed GitHub's redirect successfully.
+- The root view used bubblewrap because `sudo chroot` required an interactive password; the sysroot itself was the root filesystem and the installed binaries link to its OpenSSL, zlib and libcurl.
 
 ### 2026-12-08 to 2026-12-10
 - Wrote SHA-256 from the spec, verified against sha256sum for sizes 0..200 and a 1.8 MB file.

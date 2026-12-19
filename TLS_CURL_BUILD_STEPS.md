@@ -1,6 +1,6 @@
-# OpenSSL, curl, and Thorium Bootstrap Notes
+# Protactinium Session Handoff: Americium, Recipe Types, TLS, and curl
 
-This document records the OpenSSL/curl bootstrap performed in the Protactinium project so another session can resume or reproduce it. It is written for this checkout, currently at `/home/p079/protein`, with the sysroot at `build/sysroot`.
+This document records the Americium recipe repository, Thorium updater and build types, and the OpenSSL/curl bootstrap performed in the Protactinium project so another session can resume or reproduce the work. It is written for this checkout, currently at `/home/p079/protein`, with the sysroot at `build/sysroot`.
 
 ## Goal and result
 
@@ -15,6 +15,110 @@ Completed results:
 - Thorium ran `th -u` from a bubblewrap root view of the sysroot and fetched two recipes. Its gperf dry-run plan succeeded.
 
 The build used a bubblewrap root view because `sudo chroot` required an interactive password. Bubblewrap exposed `build/sysroot` as `/`, so programs ran against the sysroot's binaries, libraries, `/etc`, and `/usr`; writes to `/usr` went directly into the sysroot. This was not a privileged `chroot(2)` session.
+
+## Americium repository creation
+
+The package recipes were moved out of Protactinium into a separate public repository because recipes change more frequently than Thorium's code. Americium follows the project's element/actinide naming style. Thorium does not need Git on the target system: it downloads a GitHub branch archive over HTTPS.
+
+The GitHub account's privacy-safe author identity was configured globally before creating the clone:
+
+```sh
+git config --global user.name "enderboii829"
+git config --global user.email "109888941+enderboii829@users.noreply.github.com"
+```
+
+The repository was created and cloned with:
+
+```sh
+cd ~
+gh repo create Americium --public --license gpl-3.0 \
+  --description "Package recipes for Protactinium (Thorium)" --clone
+mkdir -p ~/Americium/recipes
+cp ~/protein/thorium/recipes/gperf.recipe ~/Americium/recipes/
+cp ~/protein/thorium/recipes/m4.recipe ~/Americium/recipes/
+```
+
+`recipes/gperf.recipe` had `deps=` with no dependencies. The Americium README documents one `key=value` recipe per file, the package fields, and the requirement to use an upstream-published checksum/signature for each source tarball. Both recipes omit `type=`, so they use Thorium's default Autotools build type.
+
+The initial Americium seed commit was pushed to `main` as `381421a`. Later README updates documenting build types were pushed as `cba162c` and `a6aeb5c`. The public repo is [github.com/enderboii829/Americium](https://github.com/enderboii829/Americium).
+
+## Thorium recipe updater (`th -u`)
+
+### Recipe source configuration
+
+- `TH_RECIPE_DIR` selects the recipe directory. If unset or empty, Thorium reads `repo/recipes` relative to its current working directory.
+- `TH_REPO_URL` selects the repository archive URL. If unset or empty, the default points to the Americium `main` branch archive.
+- The updater accepts only URLs beginning with `https://`.
+- curl follows redirects only to HTTPS. GitHub's archive URL redirects to `codeload.github.com`, also over HTTPS.
+
+Recipe lookup was changed in both dependency planning (`deps.c`) and package entry (`enter.c`). The old fixed `TH_RECIPE_DIR` macro was removed. `th_recipe_dir()` in `util.c` centralizes the environment override and default. `main.c`, `update.c`, `update.h`, and the Thorium Makefile gained the update command.
+
+### Update algorithm
+
+`th -u` performs the following steps:
+
+1. Read `TH_REPO_URL` or use the default Americium GitHub archive URL.
+2. Reject non-HTTPS URLs before attempting a download.
+3. Fetch the archive to `cache/repo.tar.gz` using Thorium's existing libcurl fetch code.
+4. Remove stale `repo.new` / `repo.old` paths and unpack with `tar --strip-components=1` into `repo.new`.
+5. Open `repo.new/recipes` and validate each `*.recipe`: safe filename stem, recipe syntax, required fields, SHA-256 format, supported `type=` value, and recipe `name` matching its filename.
+6. Reject an empty recipe directory.
+7. Rename current `repo/` to `repo.old` when it exists, rename validated `repo.new` into `repo/`, restore the old path if the second rename fails, then remove `repo.old`.
+
+The transport is authenticated, but the recipe set has no signature/index hash yet. Recipes are executable build instructions; a repository controller can change a source and its hash or select malicious build options. Protect the GitHub account/repository with 2FA and later add branch protection plus a signed index verified by Thorium.
+
+Recipes were removed from `thorium/recipes/`; `/thorium/repo/` is ignored. The recipe archive's top-level directory is removed during unpacking. Thorium's `th_run()` child path was corrected to `chdir()` only when a working directory is supplied and then always `execvp()`; this is needed for its `tar` and `rm` operations.
+
+### Updater checks performed
+
+These checks were run from `~/protein/thorium`:
+
+1. `./th -u` returned status 0, installed two recipes, left `repo/` with `LICENSE`, `README.md`, and `recipes/`, and left no `repo.new` or `repo.old`. A second `./th -u` worked with an existing `repo/`. `./th -e gperf -n` printed `plan: gperf`.
+2. An `http://` `TH_REPO_URL` was refused with status 1 and no fetch attempt.
+3. A nonexistent GitHub branch returned status 1 and left the current gperf/m4 recipe set intact.
+4. A temporary `bad` branch with `recipes/junk.recipe` containing `junk` was rejected at `repo.new/recipes/junk.recipe:1: expected key=value`; status was 1, the old recipes remained, and `repo.new` was removed. The temporary local and remote branch was deleted.
+5. `TH_RECIPE_DIR=~/Americium/recipes ./th -e m4 -n` planned `m4` from the clone.
+
+The public tarball was also inspected; it contained `Americium-main/`, `LICENSE`, `README.md`, and the two recipe files. Protactinium commit `56030b9` implemented the updater and was pushed to `main`.
+
+## Thorium recipe build types
+
+The recipe parser now accepts optional `type=`. Empty/unset `type=` remains backward-compatible and means `autotools`. Supported values are `autotools`, `meson`, `make`, and `wheel`; unsupported values fail recipe parsing. `threcipe` prints the selected type (including the Autotools default) and the extra fields.
+
+Recipe fields and command behavior:
+
+| Field | Used by | Meaning |
+|---|---|---|
+| `type` | all | `autotools` (default), `meson`, `make`, or `wheel` |
+| `configure` | Autotools | Space/tab-separated arguments passed to `./configure` |
+| `meson_options` | Meson | Space/tab-separated extra arguments to `meson setup` |
+| `make_args` | plain Make | Space/tab-separated arguments passed to build and install `make` invocations |
+
+Arguments are split into `argv` words and executed without a shell. Quoting/escaping within these fields is not implemented. All builds install into the same absolute Thorium staging directory, after which the existing file-record and install steps run.
+
+Build flow by type:
+
+- **Autotools:** `./configure <configure args>`, `make -jN`, then `make DESTDIR=<stage> install`. This remains the default for old recipes.
+- **Meson:** remove stale `.thorium-meson-build`, run `meson setup .thorium-meson-build <meson_options> --prefix=/usr`, `meson compile -C .thorium-meson-build -j N`, then `meson install -C .thorium-meson-build --destdir <stage>`. Meson and Ninja must be installed in the build environment.
+- **Plain Make:** run `make -jN <make_args> prefix=/usr`, then `make DESTDIR=<stage> <make_args> prefix=/usr install`. Recipes can supply make variables such as `PREFIX=/usr` in `make_args` for projects that use an uppercase variable.
+- **Python wheel:** run `python3 -m pip install --no-deps --no-build-isolation --no-compile --root <stage> --prefix=/usr .` from the extracted source tree. Python, pip, and the package's build backend must already be present; build isolation and dependency fetching are disabled.
+
+`recipe.h` gained the fields, `recipe.c` parses and validates them, and `build.c` dispatches the build/install steps. `Makefile` already recompiles `threcipe` from `recipe.c`; `threcipe.c` was updated to display the fields. Root README, Americium README, and `NOTES.md` were updated.
+
+### Build-type checks performed
+
+Thorium rebuilt cleanly with:
+
+```sh
+cd ~/protein/thorium
+make clean && make
+```
+
+A temporary integration harness, `/tmp/test_thoriam_build_types.py`, generated local source archives and recipe files and served them over localhost HTTP. It ran real configure scripts and Makefiles for default Autotools and plain Make. Small mock `meson` and `python3 -m pip` executables checked Meson/wheel argument construction and staging because the host had no Meson/Ninja and its Python had no pip. All four package fixture installs returned status 0; an unknown `type=` returned status 1 with the supported-type message. The real existing gperf recipe still planned successfully and `threcipe` reported `type: autotools`.
+
+This check did not verify an actual Meson build or a real pip wheel build. The sysroot itself later proved to contain pip, but Meson/Ninja were not built as part of this task.
+
+Protactinium commit `f5b9552` implemented the build types. Americium documentation commits `cba162c` and `a6aeb5c` describe the new fields and required tools.
 
 ## Upstream versions and source verification
 

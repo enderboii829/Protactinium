@@ -2,6 +2,8 @@
 
 This file summarizes your completed project milestones from `NOTES.md`, your direction in this session, and the implementation and checks completed with Codex.
 
+For detailed commands, failure notes, verification, and handoff state covering Americium, recipe build types, OpenSSL, curl, and the sysroot bootstrap, see [TLS_CURL_BUILD_STEPS.md](TLS_CURL_BUILD_STEPS.md).
+
 ## Your project work recorded in NOTES.md
 
 - Built and booted Protactinium's own Linux kernel in QEMU.

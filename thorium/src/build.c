@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "build.h"
 #include "exec.h"
+#include "util.h"
 
 /* Split s IN PLACE into words separated by spaces or tabs: each separator is
  * overwritten with '\0', and out[] receives a pointer to the start of each word.
@@ -56,6 +57,33 @@ int th_build(const recipe *r, const char *srcdir, const char *stagedir)
     }
 
     const char *type = r->type[0] ? r->type : "autotools";
+
+    if (strcmp(type, "file") == 0) {
+        if (!th_safe_relpath(r->install_path)) {
+            fprintf(stderr, "th: invalid file install_path '%s'\n", r->install_path);
+            return 1;
+        }
+        const char *filename = strrchr(r->source, '/');
+        filename = filename ? filename + 1 : r->source;
+        if (!th_plain_name(filename)) {
+            fprintf(stderr, "th: invalid file source name '%s'\n", filename);
+            return 1;
+        }
+
+        char dest[PATH_MAX];
+        int dlen = snprintf(dest, sizeof(dest), "%s/%s", stagedir, r->install_path);
+        if (dlen < 0 || (size_t)dlen >= sizeof(dest)) {
+            fprintf(stderr, "th: file install path is too long\n");
+            return 1;
+        }
+        char *install_argv[] = {"install", "-D", "-m", "0644", (char *)filename, dest, NULL};
+        printf("%s-%s: staging verified file at %s\n", r->name, r->version, r->install_path);
+        if (th_run_in(srcdir, install_argv) != 0) {
+            fprintf(stderr, "th: installing verified file failed\n");
+            return 1;
+        }
+        return 0;
+    }
 
     if (strcmp(type, "autotools") == 0) {
         char cfg[TH_LONG];

@@ -28,6 +28,23 @@ static int valid_sha256(const char *s)
     return 1;
 }
 
+static int valid_install_path(const char *s)
+{
+    if (s[0] == '\0' || s[0] == '/' || s[strlen(s) - 1] == '/')
+        return 0;
+
+    const char *p = s;
+    for (;;) {
+        size_t n = strcspn(p, "/");
+        if (n == 0 || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.'))
+            return 0;
+        if (p[n] == '\0')
+            break;
+        p += n + 1;
+    }
+    return 1;
+}
+
 int recipe_load(const char *path, recipe *r)
 {
     FILE *f = fopen(path, "r");
@@ -81,6 +98,7 @@ int recipe_load(const char *path, recipe *r)
         else if (strcmp(key, "configure") == 0) bad = set_field(r->configure, sizeof(r->configure), val);
         else if (strcmp(key, "meson_options") == 0) bad = set_field(r->meson_options, sizeof(r->meson_options), val);
         else if (strcmp(key, "make_args") == 0) bad = set_field(r->make_args, sizeof(r->make_args), val);
+        else if (strcmp(key, "install_path") == 0) bad = set_field(r->install_path, sizeof(r->install_path), val);
         else {
             fprintf(stderr, "%s:%d: unknown key '%s'\n", path, lineno, key);
             fclose(f);
@@ -115,8 +133,22 @@ int recipe_load(const char *path, recipe *r)
      }
     if (r->type[0] != '\0' &&
         strcmp(r->type, "autotools") != 0 && strcmp(r->type, "meson") != 0 &&
-        strcmp(r->type, "make") != 0 && strcmp(r->type, "wheel") != 0) {
-        fprintf(stderr, "%s: type must be autotools, meson, make, or wheel\n", path);
+        strcmp(r->type, "make") != 0 && strcmp(r->type, "wheel") != 0 &&
+        strcmp(r->type, "file") != 0) {
+        fprintf(stderr, "%s: type must be autotools, meson, make, wheel, or file\n", path);
+        return 1;
+    }
+
+    if (strcmp(r->type, "file") == 0 && r->install_path[0] == '\0') {
+        fprintf(stderr, "%s: install_path is required for type=file\n", path);
+        return 1;
+    }
+    if (strcmp(r->type, "file") == 0 && !valid_install_path(r->install_path)) {
+        fprintf(stderr, "%s: install_path must be a safe relative path\n", path);
+        return 1;
+    }
+    if (strcmp(r->type, "file") != 0 && r->install_path[0] != '\0') {
+        fprintf(stderr, "%s: install_path is only valid for type=file\n", path);
         return 1;
     }
 

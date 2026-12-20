@@ -14,6 +14,7 @@ typedef struct {
     char configure[TH_LONG];
     char meson_options[TH_LONG];
     char make_args[TH_LONG];
+    char install_path[TH_LONG];
 } recipe;
 
 

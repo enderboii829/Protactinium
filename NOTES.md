@@ -39,7 +39,8 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
     - Layout: `repo/recipes/*.recipe`; override with `TH_RECIPE_DIR`; configure the repo URL with `TH_REPO_URL`
     - Trust: package source tarballs are hash-checked, but the recipe set is trusted. Protect the repo with 2FA; later add branch protection and a signed index verified by `th`.
     - Never replace a working set with an unchecked one: unpack into `repo.new`, validate, then rename.
-  - [x] Recipe build types: Autotools (default), Meson, plain Make, and Python wheels
+  - [x] Recipe build types: Autotools (default), Meson, plain Make, Python wheels, and verified single-file installs
+  - [x] Add `ca-certificates` to Americium from curl's dated Mozilla PEM bundle; verify its published SHA-256 and install it through `type=file` into an isolated root
   - [x] Built OpenSSL and curl in the sysroot, built Thorium with the sysroot compiler, and ran `th -u` successfully there
   - [x] Scope Thorium records to each `TH_ROOT`, remove obsolete files on reinstall, and preserve the prior record when copying fails
   - [x] Rebuild and boot the image; verify live `th -u` and the gperf dry-run, then refresh the v0.1.0 image and checksum assets

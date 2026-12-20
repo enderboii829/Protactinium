@@ -22,5 +22,6 @@ int main(int argc, char **argv)
     printf("type:      %s\n", r.type[0] ? r.type : "autotools");
     printf("meson_options: [%s]\n", r.meson_options);
     printf("make_args: [%s]\n", r.make_args);
+    printf("install_path: [%s]\n", r.install_path);
     return 0;
 }

@@ -146,27 +146,45 @@ int th_enter(const char *name)
     
 
     char srcdir[1024];
-    snprintf(srcdir, sizeof(srcdir), "%s/%s-%s", TH_BUILD_DIR, r.name, r.version);
-    if (ensure_dir(srcdir) != 0)
-        return 1;
-
-    
-     char *argv[] = {
-        "tar",
-        "-xf",
-        tarball,
-        "-C",
-        srcdir,
-        "--strip-components=1",
-        NULL
-    };
-
-    if (th_run(argv) != 0) {
-        fprintf(stderr, "th: unpacking failed\n");
+    int srcdir_len = snprintf(srcdir, sizeof(srcdir), "%s/%s-%s", TH_BUILD_DIR, r.name, r.version);
+    if (srcdir_len < 0 || (size_t)srcdir_len >= sizeof(srcdir)) {
+        fprintf(stderr, "th: source path is too long\n");
         return 1;
     }
 
-    printf("%s-%s: unpacked to %s\n", r.name, r.version, srcdir);
+    if (ensure_dir(TH_BUILD_DIR) != 0)
+        return 1;
+
+    if (strcmp(r.type, "file") == 0) {
+        char *rm_argv[] = {"rm", "-rf", srcdir, NULL};
+        if (th_run(rm_argv) != 0 || ensure_dir(srcdir) != 0) {
+            fprintf(stderr, "th: could not prepare file source directory\n");
+            return 1;
+        }
+        char raw_source[PATH_MAX];
+        int raw_len = snprintf(raw_source, sizeof(raw_source), "%s/%s", srcdir, file);
+        if (raw_len < 0 || (size_t)raw_len >= sizeof(raw_source)) {
+            fprintf(stderr, "th: source path is too long\n");
+            return 1;
+        }
+        char *copy_argv[] = {"cp", "-f", tarball, raw_source, NULL};
+        if (th_run(copy_argv) != 0) {
+            fprintf(stderr, "th: copying the verified source file failed\n");
+            return 1;
+        }
+        printf("%s-%s: verified file source prepared in %s\n", r.name, r.version, srcdir);
+    } else {
+        if (ensure_dir(srcdir) != 0)
+            return 1;
+        char *argv[] = {
+            "tar", "-xf", tarball, "-C", srcdir, "--strip-components=1", NULL
+        };
+        if (th_run(argv) != 0) {
+            fprintf(stderr, "th: unpacking failed\n");
+            return 1;
+        }
+        printf("%s-%s: unpacked to %s\n", r.name, r.version, srcdir);
+    }
 
     /* staging folder: it must be an ABSOLUTE path, because make runs in a different folder */
     char stage_rel[1024], stage[PATH_MAX];

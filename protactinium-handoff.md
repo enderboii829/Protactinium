@@ -109,7 +109,7 @@ $TH_ROOT with file-conflict detection and th -r with directory pruning; M7 depen
 DFS postorder with cycle detection, then install; skip installed deps; the named package is always
 reinstalled); M7b records start with version= and deps= lines, th -r refuses to remove needed packages;
 M8 th -u (https-only, unpack to repo.new, validate every recipe, swap with rollback) and M9 recipe
-build types autotools/meson/make/wheel (per TLS_CURL_BUILD_STEPS.md, implemented in a separate session).
+build types autotools/meson/make/wheel plus verified raw files (per detailed record below).
 
 Install database fixes now scope records to `$TH_ROOT/var/lib/thorium/db/<pkg>.files`. Reinstalls
 remove obsolete recorded files, and a failed copy leaves the old manifest in place while cleaning
@@ -117,7 +117,7 @@ new-only partial files where possible. Old `db/*.files` records need manual migr
 install root; do not combine records from different roots.
 Record format: line 1 version=..., line 2 deps=..., then one relative path per line.
 Recipe format: key=value, # comments; name, version, source, sha256 (64 lowercase hex), deps,
-configure, plus optional type, meson_options, make_args.
+configure, plus optional type, meson_options, make_args, and `install_path` for `type=file`.
 
 Safety rules used throughout: names and paths from files or argv are untrusted (th_plain_name,
 th_safe_relpath); check snprintf return values; check every exit status; never leave an unverified
@@ -132,8 +132,10 @@ GPL: releases must point to the exact upstream sources (SOURCES.sha256 and recip
 
 ## Open items
 - Codeberg mirror (requires a configured token or SSH key).
-- Package the Mozilla CA bundle through Americium rather than copying the host bundle into the
-  sysroot; add recipes for remaining hand-built packages as their build types allow.
+- Install the CA recipe into the real `/` root with the new Thorium build. Its `type=file` install
+  succeeded in an isolated root; the unprivileged bubblewrap sysroot cannot write
+  `/var/lib/thorium/db` because that directory is owned by `nobody` there.
+- Add recipes for more hand-built packages and validate actual Meson/wheel builds.
 
 Completed during the Dec 20 session: Thorium records are scoped to their install roots, obsolete
 files are removed on reinstall, and failed copies retain the previous manifest. The user rebuilt and
@@ -146,6 +148,18 @@ success; a follow-up release listing could not reach GitHub's API because DNS fa
 The OpenRC image was built and booted successfully afterward. Keep v0.1.0 as the release made before
 OpenRC. Include the tracked OpenRC service and third GRUB entry in the next versioned release, with
 systemd first/default and OpenRC available as the alternate boot entry.
+
+## CA certificates package
+Thorium now supports `type=file` recipes. The recipe parser requires `install_path` for this type,
+rejects unsafe relative paths, and the builder stages the verified raw source with mode 0644 without
+unpacking it or running a shell. Americium commit `f46cb4d` adds `ca-certificates`, pinned to curl's
+dated Mozilla-derived PEM bundle `cacert-2026-12-03.pem`, with upstream-published SHA-256
+`e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12`. The curl-published checksum
+was downloaded and matched locally. The target Thorium binary was rebuilt and installed into the
+sysroot; the package successfully installed into a temporary root and its installed file matched
+that hash. Curl notes that this Mozilla-derived PEM omits Firefox's CA name constraints. The
+unprivileged bubblewrap sysroot could not install it into `TH_ROOT=/` because its `/var/lib` directory
+is owned by `nobody`; a rootful chroot or the booted system is needed for that final system install.
 
 ## Roadmap order chosen by the user
 1) Thorium  2) hardware: PipeWire (sound), BlueZ (bluetooth), iwd (wifi)  3) GUI: Mesa, Wayland,
@@ -257,16 +271,17 @@ The public tarball was also inspected; it contained `Americium-main/`, `LICENSE`
 
 ### Thorium recipe build types
 
-The recipe parser now accepts optional `type=`. Empty/unset `type=` remains backward-compatible and means `autotools`. Supported values are `autotools`, `meson`, `make`, and `wheel`; unsupported values fail recipe parsing. `threcipe` prints the selected type (including the Autotools default) and the extra fields.
+The recipe parser now accepts optional `type=`. Empty/unset `type=` remains backward-compatible and means `autotools`. Supported values are `autotools`, `meson`, `make`, `wheel`, and `file`; unsupported values fail recipe parsing. `threcipe` prints the selected type and extra fields.
 
 Recipe fields and command behavior:
 
 | Field | Used by | Meaning |
 |---|---|---|
-| `type` | all | `autotools` (default), `meson`, `make`, or `wheel` |
+| `type` | all | `autotools` (default), `meson`, `make`, `wheel`, or `file` |
 | `configure` | Autotools | Space/tab-separated arguments passed to `./configure` |
 | `meson_options` | Meson | Space/tab-separated extra arguments to `meson setup` |
 | `make_args` | plain Make | Space/tab-separated arguments passed to build and install `make` invocations |
+| `install_path` | file | Safe relative destination path under `$TH_ROOT`; the verified raw source is installed with mode 0644 |
 
 Arguments are split into `argv` words and executed without a shell. Quoting/escaping within these fields is not implemented. All builds install into the same absolute Thorium staging directory, after which the existing file-record and install steps run.
 
@@ -276,8 +291,9 @@ Build flow by type:
 - **Meson:** remove stale `.thorium-meson-build`, run `meson setup .thorium-meson-build <meson_options> --prefix=/usr`, `meson compile -C .thorium-meson-build -j N`, then `meson install -C .thorium-meson-build --destdir <stage>`. Meson and Ninja must be installed in the build environment.
 - **Plain Make:** run `make -jN <make_args> prefix=/usr`, then `make DESTDIR=<stage> <make_args> prefix=/usr install`. Recipes can supply make variables such as `PREFIX=/usr` in `make_args` for projects that use an uppercase variable.
 - **Python wheel:** run `python3 -m pip install --no-deps --no-build-isolation --no-compile --root <stage> --prefix=/usr .` from the extracted source tree. Python, pip, and the package's build backend must already be present; build isolation and dependency fetching are disabled.
+- **File:** do not unpack the verified source. Copy it into the per-package build directory, then run `install -D -m 0644 <source-file> <stage>/<install_path>`. The recipe must give `install_path`; no build script or shell is run.
 
-`recipe.h` gained the fields, `recipe.c` parses and validates them, and `build.c` dispatches the build/install steps. `Makefile` already recompiles `threcipe` from `recipe.c`; `threcipe.c` was updated to display the fields. Root README, Americium README, and `NOTES.md` were updated.
+`recipe.h` gained the fields, `recipe.c` parses and validates them, and `build.c` dispatches the build/install steps. `Makefile` already recompiles `threcipe` from `recipe.c`; `threcipe.c` displays the fields. Root README, Americium README, and `NOTES.md` document the types.
 
 #### Build-type checks performed
 
@@ -399,7 +415,7 @@ cp /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
    build/sysroot/tmp/pa-curl-tls-20261218/ca-bundle.pem
 ```
 
-The host CA bundle was installed in the sysroot at `/etc/ssl/certs/ca-certificates.crt`. OpenSSL's `/etc/ssl/cert.pem` points to that bundle. This provides trust anchors for the bootstrap HTTPS request; a future `ca-certificates` package should own and update the trust store.
+The host CA bundle was initially installed in the sysroot at `/etc/ssl/certs/ca-certificates.crt`; OpenSSL's `/etc/ssl/cert.pem` points to that path. The later Americium `ca-certificates` recipe provides a hash-pinned Mozilla-derived update for this file.
 
 ### OpenSSL build
 
@@ -580,7 +596,7 @@ The rebuilt image replaced the v0.1.0 image asset; its checksum is listed above.
 
 #### Remaining follow-up
 
-- Package the Mozilla CA bundle through Americium rather than relying on the copied host bundle.
+- Install the CA bundle package into the real sysroot or booted root; the rootless bubblewrap user cannot create `/var/lib/thorium/db` there.
 - Set up the Codeberg mirror when SSH or token authentication is available.
 - Optionally fix ownership/permissions for `/usr/lib/cmake` and `/usr/share/aclocal`, then rerun complete upstream install targets if the CMake exports, Automake macro, or full docs are desired.
 - Add recipes for more hand-built packages and keep the chroot's curl/OpenSSL/CA store updateable through Thorium.

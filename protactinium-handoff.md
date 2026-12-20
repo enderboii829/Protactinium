@@ -1,6 +1,6 @@
 # Protactinium (codename "protein") - project handoff
 
-State as of 2026-12-18. Written so a new chat in this Project can pick up without scrolling.
+State as of 2026-12-20. Written so a new chat in this Project can pick up without scrolling.
 Items marked (per TLS_CURL_BUILD_STEPS.md) come from the other handoff document in this Project
 and were not run in the chat this summary was made from.
 
@@ -122,21 +122,20 @@ privacy setting for command-line pushes on. A Codeberg mirror push was attempted
 GPL: releases must point to the exact upstream sources (SOURCES.sha256 and recipes).
 
 ## Open items
-- Refresh release checksums and replace the public asset if publishing the rebuilt image. The kernel
-  was rebuilt with `KBUILD_BUILD_USER=protein` and `KBUILD_BUILD_HOST=protactinium`; the user rebuilt
-  the image locally and confirmed it boots and runs `th -u` plus `TH_ROOT=/ th -e gperf -n`. The image
-  script scrubs history, module links, and debug sections; the debug scan filters to executables and
-  shared libraries.
 - Codeberg mirror (requires a configured token or SSH key).
 - Package the Mozilla CA bundle through Americium rather than copying the host bundle into the
   sysroot; add recipes for remaining hand-built packages as their build types allow.
-- Completed: the rebuilt booted system ran `th -u` successfully (two recipes) and
-  `TH_ROOT=/ th -e gperf -n` returned `plan: gperf` and `dry run: nothing installed`.
+
+Completed during the Dec 20 session: Thorium records are scoped to their install roots, obsolete
+files are removed on reinstall, and failed copies retain the previous manifest. The rebuilt image
+booted and ran `th -u`; two recipes downloaded and `TH_ROOT=/ th -e gperf -n` returned `plan: gperf`.
+The v0.1.0 release image and checksum assets were refreshed. The compressed image SHA-256 is
+`a55c0c7d392c62e2f2cc553ee20c4ab7de2f8ec6fde46c1803b65ac27cb30d84`.
 
 ## Roadmap order chosen by the user
 1) Thorium  2) hardware: PipeWire (sound), BlueZ (bluetooth), iwd (wifi)  3) GUI: Mesa, Wayland,
-compositor  4) real logins: shadow, iproute2, procps-ng. Curl + TLS and a Thorium build are now in
-the sysroot; next are live-boot validation and packaging the manually installed dependencies.
+compositor  4) real logins: shadow, iproute2, procps-ng. Curl + TLS, a Thorium build, and live boot
+validation are complete; next is packaging the manually installed dependencies.
 
 ## How to work with this user
 Teach and explain, do not just paste. Give complete files with TODO blocks left for the user to fill

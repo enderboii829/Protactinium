@@ -57,7 +57,7 @@ static int visit(const char *name, plan *p, char stack[][TH_MAX_NAME], int depth
      * and return 1. Build the line with several printf/fprintf calls to stderr. */
     for (int i = 0; i < depth; i++ ) {
         if(strcmp(stack[i], name) == 0) {
-            fprintf(stderr, "th: dependency cycle");
+            fprintf(stderr, "th: dependency cycle: ");
             for(int j = i; j < depth; j++) {
                 fprintf(stderr, "%s -> ", stack[j]);
             }

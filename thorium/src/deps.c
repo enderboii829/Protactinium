@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 #include <unistd.h>
 #include "deps.h"
@@ -16,14 +17,13 @@ typedef struct {
     int count;
 } plan;
 
-/* Is the package installed? (its record db/<name>.files exists) */
+/* Is the package installed in TH_ROOT? (its root-specific record exists) */
 static int is_installed(const char *name)
 {
-    /* TODO 1: build "<TH_DB_DIR>/<name>.files" with snprintf into a char array of
-     * 1024 bytes, then return 1 if access(path, F_OK) == 0, otherwise 0. */
-    char path[1024];
-
-    int len = snprintf(path,  sizeof(path), "%s/%s.files", TH_DB_DIR, name);
+    char dir[PATH_MAX], path[PATH_MAX];
+    if (th_db_dir(dir, sizeof(dir), th_root()) != 0)
+        return 0;
+    int len = snprintf(path, sizeof(path), "%s/%s.files", dir, name);
     if (len < 0 || (size_t)len >= sizeof(path)) {
         return 0;
     }

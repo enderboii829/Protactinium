@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
 # build_protein.sh (v3) - build the Protactinium disk image from the sysroot
 #   sysroot (build/sysroot) -> staging copy (build/image-root) -> GPT disk: ESP + ext4 root + GRUB
 # Works on Arch/CachyOS and Fedora: it does not use grub-install/grub2-install,
@@ -57,6 +56,23 @@ mkdir -p "$STAGE"
 sudo rsync -aHAX -x --numeric-ids --chown=root:root \
     --exclude='/sources/*' --exclude='/build/*' --exclude='/tmp/*' \
     "$PA/" "$STAGE/"
+
+# --- remove build-only residue from the release image -----------------------
+sudo rm -f "$STAGE/root/.bash_history"
+if [ -d "$STAGE/lib/modules" ]; then
+    sudo find "$STAGE/lib/modules" -type l \( -name build -o -name source \) -delete
+fi
+
+# Drop DWARF/debug sections from executables and shared libraries while preserving
+# symbols needed at runtime. Avoid starting readelf once for every data file.
+sudo find "$STAGE" -type f \( -perm /111 -o -name '*.so' -o -name '*.so.*' \) \
+    -exec sh -c '
+        for file do
+            if readelf -S "$file" 2>/dev/null | grep "\.debug_" >/dev/null; then
+                strip --strip-debug "$file"
+            fi
+        done
+    ' sh {} +
 
 SIZE_MB=$(( $(sudo du -sm "$STAGE" | cut -f1) + 1536 ))
 echo "==> Root filesystem is $((SIZE_MB - 1536)) MB, image will be ${SIZE_MB} MB"

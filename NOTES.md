@@ -33,7 +33,7 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Phase 6b: Thorium M2 libcurl fetch to .part then rename, verify (fetch.c, thfetch)
   - [x] Phase 6c: Thorium M3 recipe parser with validation (recipe.c, threcipe)
   - [x] Phase 6d: Thorium M4 th -e: load recipe, cache, verify, unpack via fork/exec
-  - [x] Phase 6e: Thorium M5 configure/make/make install into stage/, record files in db/
+  - [x] Phase 6e: Thorium M5 configure/make/make install into stage/, record files in each install root's var/lib/thorium/db/
   - [x] Phase 6f: Thorium M6 install into a root, conflict check, th -r
   - [x] Phase 6i: recipes moved to their own repo (Americium); `th -u` downloads the GitHub branch tarball over HTTPS, checks every recipe, then swaps it into `repo/`
     - Layout: `repo/recipes/*.recipe`; override with `TH_RECIPE_DIR`; configure the repo URL with `TH_REPO_URL`

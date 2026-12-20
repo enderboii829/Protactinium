@@ -20,13 +20,38 @@
 #define TH_CACHE_DIR  "cache"
 #define TH_BUILD_DIR  "build"
 #define TH_STAGE_DIR  "stage"
-#define TH_DB_DIR     "db"
 
 /* Create a directory if it does not exist yet. Returns 0 on success. */
 static int ensure_dir(const char *path)
 {
     if (mkdir(path, 0755) != 0 && errno != EEXIST) {
         perror(path);
+        return 1;
+    }
+    return 0;
+}
+
+static int ensure_dir_tree(const char *path)
+{
+    char copy[PATH_MAX];
+    int len = snprintf(copy, sizeof(copy), "%s", path);
+    if (len < 0 || (size_t)len >= sizeof(copy)) {
+        fprintf(stderr, "th: directory path is too long\n");
+        return 1;
+    }
+
+    for (char *p = copy + 1; *p; p++) {
+        if (*p != '/')
+            continue;
+        *p = '\0';
+        if (mkdir(copy, 0755) != 0 && errno != EEXIST) {
+            perror(copy);
+            return 1;
+        }
+        *p = '/';
+    }
+    if (mkdir(copy, 0755) != 0 && errno != EEXIST) {
+        perror(copy);
         return 1;
     }
     return 0;
@@ -166,10 +191,16 @@ int th_enter(const char *name)
         return 1;
 
     /* record what was installed */
-    if (ensure_dir(TH_DB_DIR) != 0)
+    char dbdir[PATH_MAX];
+    if (th_db_dir(dbdir, sizeof(dbdir), th_root()) != 0 ||
+        ensure_dir_tree(dbdir) != 0)
         return 1;
     char dbpath[1024];
-    snprintf(dbpath, sizeof(dbpath), "%s/%s.files.new", TH_DB_DIR, r.name);
+    int dbpath_len = snprintf(dbpath, sizeof(dbpath), "%s/%s.files.new", dbdir, r.name);
+    if (dbpath_len < 0 || (size_t)dbpath_len >= sizeof(dbpath)) {
+        fprintf(stderr, "th: database path is too long\n");
+        return 1;
+    }
 
     /* TODO 6: write the database file.
      *   - FILE *db = fopen(dbpath, "w"); on failure perror(dbpath) and return 1

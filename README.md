@@ -35,6 +35,10 @@ Ill host on github pages for now and prob move if i can get some money or invest
 
 Needs gcc, make, pkg-config and libcurl development files.
 `th` installs into `$TH_ROOT` (default `./root`), never into `/` unless you ask.
+Package records are kept inside that root at `var/lib/thorium/db/`, so separate install roots
+have separate installed-package databases. When upgrading from the old Thorium layout, move the
+old `db/*.files` records into the matching root's `var/lib/thorium/db/`; only do this when those
+records all describe that same install root.
 
 ## Americium recipe repository
 

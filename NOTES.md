@@ -43,6 +43,7 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Built OpenSSL and curl in the sysroot, built Thorium with the sysroot compiler, and ran `th -u` successfully there
   - [x] Scope Thorium records to each `TH_ROOT`, remove obsolete files on reinstall, and preserve the prior record when copying fails
   - [x] Rebuild and boot the image; verify live `th -u` and the gperf dry-run, then refresh the v0.1.0 image and checksum assets
+- [x] OpenRC experiment: build OpenRC in the sysroot, add a serial autologin service, and boot it as PID 1; systemd remains the default GRUB entry
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)

@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Serial console login for the QEMU development image (root, no password).
+
+description="Login on the serial console (ttyS0)"
+
+supervisor=supervise-daemon
+command=/usr/sbin/agetty
+
+# Keep the existing root autologin wrapper and serial baud rates; set vt100 explicitly
+# because the service has no interactive TERM environment to inherit.
+command_args="--autologin root --login-program /usr/local/sbin/pa-login --keep-baud 115200,57600,38400,9600 ttyS0 vt100"
+
+depend() {
+    # The tty and login support files must be available before the service starts.
+    need localmount
+    after bootmisc
+}

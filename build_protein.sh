@@ -134,6 +134,11 @@ menuentry "Protactinium (sysd)" {
 menuentry "Protactinium (rescue: bash as init)" {
     linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/bin/bash console=ttyS0
 }
+
+menuentry "Protactinium (OpenRC)" {
+    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/sbin/openrc-init console=ttyS0 loglevel=4
+}
+
 EOF
 
 sudo umount -R "$MNT"

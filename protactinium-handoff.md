@@ -40,6 +40,14 @@ resolved (DHCP on ens3). The image is a development image: root autologin, QEMU 
 The disk image is rebuilt from the sysroot each time, so changes made inside a running VM are lost:
 edit the sysroot (chroot), then run build_protein.sh.
 
+## OpenRC experiment
+On 2026-12-20, OpenRC was built in the sysroot and booted as PID 1 from a third GRUB entry. The
+versioned host-side service file is `etc/init.d/serial-login`; it runs `/usr/sbin/agetty` on `ttyS0`
+with root autologin through `/usr/local/sbin/pa-login`, fixed `vt100` terminal type, and the existing
+serial baud list. Its OpenRC dependencies are `need localmount` and `after bootmisc`. The user
+confirmed the OpenRC boot and serial login worked. Systemd remains the default GRUB entry; OpenRC is
+an alternate development boot path, not a replacement.
+
 ## Bootstrap order (what was done, with the flags that mattered)
 Target triple x86_64-pa-linux-gnu (custom vendor field forces a cross build), baseline x86-64 code.
 1. Kernel headers into the sysroot (make headers_install).
@@ -130,9 +138,14 @@ GPL: releases must point to the exact upstream sources (SOURCES.sha256 and recip
 Completed during the Dec 20 session: Thorium records are scoped to their install roots, obsolete
 files are removed on reinstall, and failed copies retain the previous manifest. The user rebuilt and
 booted the image, ran `th -u` (two recipes), then successfully installed gperf twice with `TH_ROOT=/`.
-The v0.1.0 release image and checksum assets were refreshed; the compressed image SHA-256 is
+The v0.1.0 release image and checksum assets were refreshed before the later OpenRC experiment; the
+compressed image SHA-256 at that time was
 `a55c0c7d392c62e2f2cc553ee20c4ab7de2f8ec6fde46c1803b65ac27cb30d84`. `gh release upload` returned
 success; a follow-up release listing could not reach GitHub's API because DNS failed.
+
+The OpenRC image was built and booted successfully afterward. If v0.1.0 should include the OpenRC
+entry and serial service, rebuild the image with systemd first in the GRUB menu and refresh its
+compressed asset and checksum again.
 
 ## Roadmap order chosen by the user
 1) Thorium  2) hardware: PipeWire (sound), BlueZ (bluetooth), iwd (wifi)  3) GUI: Mesa, Wayland,

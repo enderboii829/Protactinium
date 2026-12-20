@@ -45,6 +45,8 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Scope Thorium records to each `TH_ROOT`, remove obsolete files on reinstall, and preserve the prior record when copying fails
   - [x] Rebuild and boot the image; verify live `th -u` and the gperf dry-run, then refresh the v0.1.0 image and checksum assets
 - [x] OpenRC experiment: build OpenRC in the sysroot, add a serial autologin service, and boot it as PID 1; systemd remains the default GRUB entry
+- [ ] Install the packaged CA bundle into the live root with Thorium; the `type=file` package was verified in an isolated root, but rootless bubblewrap cannot write the sysroot package database.
+- [ ] Put OpenRC in the next versioned release, keeping systemd as the default GRUB entry. Leave v0.1.0 as the pre-OpenRC release.
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)

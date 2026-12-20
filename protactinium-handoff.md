@@ -127,14 +127,16 @@ swap. Recipes are code: protect the Americium repo
 
 ## Releases and privacy
 Git history was rewritten to the GitHub noreply address and the GitHub repo was recreated. Keep the
-privacy setting for command-line pushes on. A Codeberg mirror push was attempted and left unresolved.
+privacy setting for command-line pushes on. Codeberg's `main` mirror now includes Protactinium
+commit `68da1b4`.
 GPL: releases must point to the exact upstream sources (SOURCES.sha256 and recipes).
 
 ## Open items
-- Codeberg mirror (requires a configured token or SSH key).
 - Install the CA recipe into the real `/` root with the new Thorium build. Its `type=file` install
   succeeded in an isolated root; the unprivileged bubblewrap sysroot cannot write
   `/var/lib/thorium/db` because that directory is owned by `nobody` there.
+- Build and publish the next versioned release with OpenRC as the third GRUB entry and systemd still
+  the default. v0.1.0 remains the pre-OpenRC release.
 - Add recipes for more hand-built packages and validate actual Meson/wheel builds.
 
 Completed during the Dec 20 session: Thorium records are scoped to their install roots, obsolete
@@ -160,11 +162,14 @@ sysroot; the package successfully installed into a temporary root and its instal
 that hash. Curl notes that this Mozilla-derived PEM omits Firefox's CA name constraints. The
 unprivileged bubblewrap sysroot could not install it into `TH_ROOT=/` because its `/var/lib` directory
 is owned by `nobody`; a rootful chroot or the booted system is needed for that final system install.
+Protactinium commit `68da1b4` adds file-recipe support and is mirrored to Codeberg; Americium commit
+`f46cb4d` publishes the CA recipe.
 
 ## Roadmap order chosen by the user
 1) Thorium  2) hardware: PipeWire (sound), BlueZ (bluetooth), iwd (wifi)  3) GUI: Mesa, Wayland,
-compositor  4) real logins: shadow, iproute2, procps-ng. Curl + TLS, a Thorium build, and live boot
-validation are complete; next is packaging the manually installed dependencies.
+compositor  4) real logins: shadow, iproute2, procps-ng. Curl + TLS, a Thorium build, live boot
+validation, a CA bundle recipe, and the Codeberg mirror are complete; remaining hand-built packages
+can be added as recipes.
 
 ## How to work with this user
 Teach and explain, do not just paste. Give complete files with TODO blocks left for the user to fill
@@ -597,6 +602,6 @@ The rebuilt image replaced the v0.1.0 image asset; its checksum is listed above.
 #### Remaining follow-up
 
 - Install the CA bundle package into the real sysroot or booted root; the rootless bubblewrap user cannot create `/var/lib/thorium/db` there.
-- Set up the Codeberg mirror when SSH or token authentication is available.
+- Build and publish the next versioned release with the OpenRC boot entry and serial-login service.
 - Optionally fix ownership/permissions for `/usr/lib/cmake` and `/usr/share/aclocal`, then rerun complete upstream install targets if the CMake exports, Automake macro, or full docs are desired.
 - Add recipes for more hand-built packages and keep the chroot's curl/OpenSSL/CA store updateable through Thorium.

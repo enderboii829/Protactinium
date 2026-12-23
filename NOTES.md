@@ -44,9 +44,12 @@ Package manager: Thorium (`th`). Install: `sudo th -e <package>` ("enter into th
   - [x] Built OpenSSL and curl in the sysroot, built Thorium with the sysroot compiler, and ran `th -u` successfully there
   - [x] Scope Thorium records to each `TH_ROOT`, remove obsolete files on reinstall, and preserve the prior record when copying fails
   - [x] Rebuild and boot the image; verify live `th -u` and the gperf dry-run, then refresh the v0.1.0 image and checksum assets
-- [x] OpenRC experiment: build OpenRC in the sysroot, add a serial autologin service, and boot it as PID 1; systemd remains the default GRUB entry
-- [ ] Install the packaged CA bundle into the live root with Thorium; the `type=file` package was verified in an isolated root, but rootless bubblewrap cannot write the sysroot package database.
-- [ ] Put OpenRC in the next versioned release, keeping systemd as the default GRUB entry. Leave v0.1.0 as the pre-OpenRC release.
+- [x] OpenRC boots as PID 1 with serial autologin; OpenRC is now the default GRUB entry and v0.1.0 remains the older systemd release.
+- [x] Add `iproute2`, `kbd`, `procps-ng`, `bison`, and `flex` recipes to Americium; host-side Thorium builds pass into an isolated root.
+- [x] Install `iproute2`, `kbd`, and `procps-ng` in the sysroot; boot OpenRC with `sysctl`, keymaps, loopback, DHCP, and `ip addr` working.
+- [x] Rebuild and boot-test the image with the tracked `/etc/fstab` and local-hook cleanup.
+- [ ] Test a minimal Hyprland GUI in a disposable test image; do not install it in the normal image or enable it at boot.
+- [ ] Prepare and publish v0.2 beta after the fstab and GUI checks pass; the normal image remains terminal-only and OpenRC is the default.
 - [ ] Phase 7: live ISO (sound, network, bluetooth)
 - [ ] Phase 8: installer and slow release cycle
 - [ ] Phase 9: GUI (DRM/KMS drivers, Mesa, Wayland compositor, libinput, seatd/logind)
@@ -91,6 +94,22 @@ end
 - [ ] Rebuild with musl at baseline x86-64 (init currently built with the CachyOS libc).
 - [x] Build Thorium inside the Protactinium root with our own gcc; verified `TH_ROOT=/` dry-run planning.
 - [ ] Real logins (shadow), hardware (PipeWire, BlueZ, iwd), GUI, in that order.
+- [x] Rebuild and boot-test the image with the tracked `/etc/fstab` and local-hook cleanup.
+- [ ] Fix minor boot issues: install e2fsprogs (for fsck.ext4), create /var/cache/rc directory.
+- [ ] Build GUI packages in gui-test-sysroot (step 1):
+      - [x] hyprwayland-scanner 0.4.0 (cmake) - built and installed
+      - [x] hyprland-protocols 0.6.4 (meson) - built and installed
+      - [ ] mesa-24.2.0 - BLOCKED: c11/threads.h conflicts with glibc 2.44's <threads.h>
+            Options: patch Mesa's src/c11/threads.h, use newer Mesa, or build LLVM first
+      - [ ] librsvg-2.59.2 - BLOCKED: requires Rust/cargo
+            Options: install Rust toolchain, or use older C-based librsvg (<2.50)
+      - [ ] aquamarine-0.9.3 - BLOCKED: needs Mesa
+      - [ ] hyprcursor-0.1.7 - BLOCKED: needs librsvg
+      - [ ] hyprgraphics-0.1.6 - BLOCKED: needs Mesa
+      - [ ] hyprland-0.53.3 - BLOCKED: needs Mesa, librsvg, aquamarine, hyprcursor, hyprgraphics
+      Build script: ./build_gui_packages.sh (run via ./run_gui_build.sh inside gui-test-sysroot)
+- [ ] Test a minimal Hyprland GUI in a disposable test image (build_gui_test_image.sh + launch_protein.sh --gui)
+- [ ] Prepare and publish v0.2 beta after the fstab and GUI checks pass; the normal image remains terminal-only and OpenRC is the default.
 ## Concepts learned
 - SHA-256: 64-byte blocks, big-endian words, 64 rounds, padding (0x80, zeros, 64-bit bit-length).
 - Test hashes at every size around block boundaries (0..200), not just a few samples.

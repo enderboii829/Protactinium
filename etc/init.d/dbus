@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+description="D-Bus system bus"
+command=/usr/bin/dbus-daemon
+command_args="--system --nofork --nopidfile"
+command_background=yes
+pidfile=/run/openrc-dbus.pid
+
+depend() {
+	need localmount
+}
+
+start_pre() {
+	checkpath -d /run/dbus
+}

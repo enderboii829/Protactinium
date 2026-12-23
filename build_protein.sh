@@ -8,9 +8,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
-PA="$ROOT/build/sysroot"
-STAGE="$ROOT/build/image-root"
-IMG="$ROOT/build/disk-uefi.img"
+PA="${PA_SYSROOT:-$ROOT/build/sysroot}"
+STAGE="${PA_STAGE:-$ROOT/build/image-root}"
+IMG="${PA_IMAGE_OUT:-$ROOT/build/disk-uefi.img}"
 KERNEL="$ROOT/src/linux/arch/x86/boot/bzImage"
 MNT=/mnt/pa
 LOOP=""
@@ -23,7 +23,7 @@ trap cleanup EXIT
 
 # --- sanity checks -----------------------------------------------------------
 [ -f "$KERNEL" ] || { echo "Kernel not found: $KERNEL (build it first)"; exit 1; }
-[ -x "$PA/usr/lib/systemd/systemd" ] || { echo "systemd not found in the sysroot"; exit 1; }
+[ -x "$PA/usr/sbin/openrc-init" ] || { echo "openrc-init not found in the sysroot"; exit 1; }
 command -v rsync >/dev/null || { echo "rsync is missing (install it with your package manager)"; exit 1; }
 
 MKIMAGE=$(command -v grub-mkimage || command -v grub2-mkimage) || {
@@ -56,6 +56,27 @@ mkdir -p "$STAGE"
 sudo rsync -aHAX -x --numeric-ids --chown=root:root \
     --exclude='/sources/*' --exclude='/build/*' --exclude='/tmp/*' \
     "$PA/" "$STAGE/"
+
+# --- project configuration overlay -----------------------------------------
+# Keep authored configuration under ./etc in the source tree and include it in
+# every image.  The source files are not necessarily executable in Git, so set
+# OpenRC service modes explicitly after copying.
+if [ -d "$ROOT/etc" ]; then
+    sudo rsync -aHAX --numeric-ids --chown=root:root "$ROOT/etc/" "$STAGE/etc/"
+    for service in dbus dhcpcd serial-login; do
+        if [ -f "$STAGE/etc/init.d/$service" ]; then
+            sudo chmod 0755 "$STAGE/etc/init.d/$service"
+        fi
+    done
+fi
+
+# dhcpcd owns interface configuration; OpenRC's legacy network service calls
+# net-tools' `route`, which is unnecessary when dhcpcd provides the `net` service.
+# No local.d startup scripts are used, so disable the generic local hook that prints
+# "Starting local" during boot.
+sudo rm -f "$STAGE/etc/runlevels/boot/network"
+sudo rm -f "$STAGE/etc/runlevels/default/local" \
+    "$STAGE/etc/runlevels/nonetwork/local"
 
 # --- remove build-only residue from the release image -----------------------
 sudo rm -f "$STAGE/root/.bash_history"
@@ -127,17 +148,15 @@ terminal_output serial console
 set timeout=5
 set default=0
 
-menuentry "Protactinium (sysd)" {
-    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/lib/systemd/systemd console=ttyS0 loglevel=4
+menuentry "Protactinium" {
+    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/sbin/openrc-init console=ttyS0 loglevel=4
 }
 
 menuentry "Protactinium (rescue: bash as init)" {
     linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/bin/bash console=ttyS0
 }
 
-menuentry "Protactinium (OpenRC)" {
-    linux /boot/vmlinuz root=/dev/vda2 rw init=/usr/sbin/openrc-init console=ttyS0 loglevel=4
-}
+
 
 EOF
 

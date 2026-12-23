@@ -132,12 +132,33 @@ commit `68da1b4`.
 GPL: releases must point to the exact upstream sources (SOURCES.sha256 and recipes).
 
 ## Open items
-- Install the CA recipe into the real `/` root with the new Thorium build. Its `type=file` install
-  succeeded in an isolated root; the unprivileged bubblewrap sysroot cannot write
-  `/var/lib/thorium/db` because that directory is owned by `nobody` there.
-- Build and publish the next versioned release with OpenRC as the third GRUB entry and systemd still
-  the default. v0.1.0 remains the pre-OpenRC release.
-- Add recipes for more hand-built packages and validate actual Meson/wheel builds.
+- `iproute2`, `kbd`, and `procps-ng` are installed in the sysroot. The user rebuilt and booted the
+  image; `sysctl`, keyboard setup, loopback, DHCP, and `ip addr` worked. Their recipes and `bison`
+  and `flex` build dependencies are committed and pushed to Americium as `b367b21`.
+- `/etc/fstab` is now in the project `etc/` overlay to address OpenRC's missing-fstab warnings;
+  rebuilding and booting an image with it is still pending.
+- Test a minimal Hyprland GUI in a disposable test image. Keep GUI packages and startup out of the
+  normal image; v0.2 beta remains a terminal-only system with OpenRC as default.
+- Verify the tracked `/etc/fstab` fix and GUI test, then prepare v0.2 beta. The `0.x` series is
+  pre-1.0 beta work; 1.x and 2.x are intended as polished releases. The kernel may change before
+  those major releases.
+- Add any further hand-built package recipes to Americium after the v0.2 image is complete.
+
+### Disposable Hyprland experiment
+
+The GUI experiment lives only under ignored `build/gui-test-sysroot/` and
+`build/gui-test-sources/`; it has not touched `build/sysroot/` or Americium. In that copy, CMake
+3.31.9, hyprwayland-scanner 0.4.0, Wayland 1.24.0, Wayland protocols 1.45, xkbcommon 1.13.3,
+xkeyboard-config 2.49, GLib 2.82.5, Pixman 0.46.0, Cairo 1.18.2, Pango 1.56.1, FreeType 2.13.3,
+fontconfig 2.16.0, HarfBuzz 10.2.0, FriBidi 1.0.16, libdrm 2.4.132, libinput 1.33.0, libevdev
+1.14.0, seatd/libseat 0.9.3, and libdisplay-info 0.2.0 have built and installed. The hyprutils
+0.11.0 and hyprlang 0.6.7 libraries are installed too.
+
+Hyprland itself is not yet configured or built. Aquamarine still needs GBM/EGL, and Hyprland's
+remaining dependencies include hyprcursor (including librsvg) and hyprgraphics. The disposable
+image has not been assembled or booted. The Codex container has `no_new_privs`, so `sudo` cannot
+mount/create the image; the final image build and QEMU check must run in the user's normal host
+session. The separate GUI launcher uses QEMU `-snapshot` so guest disk writes are discarded.
 
 Completed during the Dec 20 session: Thorium records are scoped to their install roots, obsolete
 files are removed on reinstall, and failed copies retain the previous manifest. The user rebuilt and
@@ -148,8 +169,29 @@ compressed image SHA-256 at that time was
 success; a follow-up release listing could not reach GitHub's API because DNS failed.
 
 The OpenRC image was built and booted successfully afterward. Keep v0.1.0 as the release made before
-OpenRC. Include the tracked OpenRC service and third GRUB entry in the next versioned release, with
-systemd first/default and OpenRC available as the alternate boot entry.
+OpenRC. The current source selects OpenRC as the default boot entry; the missing utility commands
+seen during boot are being packaged before the v0.2 image is prepared.
+
+### OpenRC utility recipes
+
+Americium now contains `iproute2` 7.3.0, `kbd` 2.10.0, and `procps-ng` 4.0.8, plus `bison` 3.8.2
+and `flex` 2.6.4 as parser-generator dependencies. Thorium built and installed the chain into
+`/tmp/pa-tool-package-check`; verified paths included `/usr/sbin/ip`, `/usr/sbin/sysctl`,
+`/usr/bin/loadkeys`, `/usr/bin/dumpkeys`, and `/usr/bin/kbd_mode`. The user later installed the
+runtime packages in the real sysroot and confirmed the related OpenRC services and `ip addr` work.
+The recipe commit is `b367b21` on Americium `main`.
+
+Pinned source SHA-256 values:
+
+- iproute2 7.3.0: `5c1789d290bba048a6135ed1ab81b0402dd0fb528d1f1421765c42b1fc3d6289`
+- kbd 2.10.0: `6e5ca4f8d76ee9e3a8db700b667f13e12aac9933828a64e1aaad93d26be9b479`
+- procps-ng 4.0.8: `a809a371a568a35d7d827ab585061e0cea344b2967c3af864cfd3d3ba3c2d0b3`
+- bison 3.8.2: `9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2`
+- flex 2.6.4: `e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995`
+
+The iproute2 and kbd hashes match the [kernel.org checksum lists](https://www.kernel.org/pub/linux/utils/).
+The procps-ng archive signature was verified against the upstream release signer. The bison and
+flex recipe hashes were cross-checked against upstream/release-source references during preparation.
 
 ## CA certificates package
 Thorium now supports `type=file` recipes. The recipe parser requires `install_path` for this type,
@@ -601,7 +643,9 @@ The rebuilt image replaced the v0.1.0 image asset; its checksum is listed above.
 
 #### Remaining follow-up
 
-- Install the CA bundle package into the real sysroot or booted root; the rootless bubblewrap user cannot create `/var/lib/thorium/db` there.
-- Build and publish the next versioned release with the OpenRC boot entry and serial-login service.
+- Rebuild and boot-test the normal image with the tracked `/etc/fstab` and local-hook cleanup.
+- Finish the isolated Hyprland dependency build, then build and boot-test the disposable GUI image.
+- Publish v0.2 beta after those checks; keep the normal image terminal-only with OpenRC as default.
+- Add further package recipes to Americium only after the v0.2 image work is complete.
 - Optionally fix ownership/permissions for `/usr/lib/cmake` and `/usr/share/aclocal`, then rerun complete upstream install targets if the CMake exports, Automake macro, or full docs are desired.
 - Add recipes for more hand-built packages and keep the chroot's curl/OpenSSL/CA store updateable through Thorium.

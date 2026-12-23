@@ -1,0 +1,2 @@
+# Protactinium root filesystem (the kernel exposes the booted device as /dev/root).
+/dev/root  /  ext4  defaults  0  1

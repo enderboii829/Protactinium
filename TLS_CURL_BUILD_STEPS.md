@@ -16,16 +16,27 @@ Completed results:
 
 The build used a bubblewrap root view because `sudo chroot` required an interactive password. Bubblewrap exposed `build/sysroot` as `/`, so programs ran against the sysroot's binaries, libraries, `/etc`, and `/usr`; writes to `/usr` went directly into the sysroot. This was not a privileged `chroot(2)` session.
 
+## Ordered step list
+
+This is the short execution order. The sections below contain the exact commands, outputs, and failure recovery details.
+
+1. Inspect the sysroot: confirm its GCC, Perl, Make, zlib, pip, resolver link, and whether curl/OpenSSL are already present.
+2. Select supported upstream versions and download the OpenSSL/curl source archives, signatures, keys, and published checksum into `src/tarballs/`.
+3. Verify the archive signatures and OpenSSL checksum; compare signing fingerprints with the upstream release pages.
+4. Since interactive `sudo chroot` is unavailable, prepare a bubblewrap root view of `build/sysroot`, with `/proc`, `/dev`, a temporary `/run` resolver file, target `PATH`, and pkg-config settings.
+5. Copy the verified archives and a CA bundle into a unique temporary work directory under the sysroot.
+6. Configure, compile, and install OpenSSL with the sysroot GCC; install the SSL directories and CA bundle.
+7. Configure curl against OpenSSL and zlib, disable optional libpsl, compile, and install its executable, shared library, headers, and pkg-config file.
+8. Verify curl's linked TLS backend and use it to fetch the Americium archive over HTTPS, including GitHub's redirect to codeload.
+9. Copy Thorium's C/header sources and Makefile into a clean sysroot temporary directory; build there and inspect its dynamic dependencies.
+10. Run `th -u` from that build, then run `TH_ROOT=/ ./th -e gperf -n` and confirm the two recipes were fetched and the plan is `gperf`.
+11. Record the versions, install paths, test outcomes, permission workarounds, and remaining CA-certificate packaging work in the project handoff files.
+
 ## Americium repository creation
 
 The package recipes were moved out of Protactinium into a separate public repository because recipes change more frequently than Thorium's code. Americium follows the project's element/actinide naming style. Thorium does not need Git on the target system: it downloads a GitHub branch archive over HTTPS.
 
-The GitHub account's privacy-safe author identity was configured globally before creating the clone:
-
-```sh
-git config --global user.name "enderboii829"
-git config --global user.email "109888941+enderboii829@users.noreply.github.com"
-```
+The GitHub account's privacy-safe author identity was configured globally before creating the clone (name `enderboii829`, and the GitHub noreply address as the email).
 
 The repository was created and cloned with:
 
@@ -160,7 +171,7 @@ gpg --homedir /tmp/protein-gpg-check --batch --no-autostart \
     --verify curl-8.24.0.tar.xz.asc curl-8.24.0.tar.xz
 ```
 
-The first GPG attempt failed because the temporary homedir did not exist and GPG could not start `gpg-agent` in the restricted execution environment. Creating the directory allowed the import to complete; using `--no-autostart` avoided the agent issue during fingerprint display and verification. Both signatures were reported as good. GPG displayed the expected “not certified with a trusted signature” warning because the imported keys were not in a personal trust database. The fingerprints were checked against the upstream pages above.
+The first GPG attempt failed because the temporary homedir did not exist and GPG could not start `gpg-agent` in the restricted execution environment. Creating the directory allowed the import to complete; using `--no-autostart` avoided the agent issue during fingerprint display and verification. Both signatures were reported as good. GPG displayed the expected "not certified with a trusted signature" warning because the imported keys were not in a personal trust database. The fingerprints were checked against the upstream pages above.
 
 ## Initial sysroot state
 

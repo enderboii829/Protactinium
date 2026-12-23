@@ -6,14 +6,16 @@ Protactinium, Protractor for short, a fully customizable user compliant OS that 
 
 ## Status
 
-Early. Booting to a systemd shell in QEMU works. The package manager (Thorium, `th`)
-can fetch, verify, build, install, and remove packages, and handles dependencies.
+Protactinium boots to an OpenRC-managed serial login in QEMU. The package manager
+(Thorium, `th`) can fetch, verify, build, install, and remove packages, and handles
+dependencies. v0.2 beta is in development. GUI support is being tested separately; the
+normal image remains a terminal system with no GUI installed or started by default.
 
 Ill host on github pages for now and prob move if i can get some money or investment from family and stuff. Next thing is prob working on GUI and driver support.
 
 ## How it fits together
 
-    kernel -> glibc -> own gcc -> userland -> systemd -> Thorium (th)
+    kernel -> glibc -> own gcc -> userland -> OpenRC -> Thorium (th)
 
 | Piece | What it does |
 |---|---|

@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
 # launch_protein.sh (v2) - boot the Protactinium disk image in QEMU (UEFI)
 # Finds the OVMF firmware on Arch/CachyOS, Fedora and Debian/Ubuntu.
-# Usage: ./launch_protein.sh [extra qemu args]      Exit QEMU: Ctrl+A then X
+# Usage: ./launch_protein.sh [--gui] [extra qemu args]   Exit QEMU: Ctrl+A then X
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
-IMG=build/disk-uefi.img
+IMG="${PA_IMAGE:-build/disk-uefi.img}"
 OVMF_VARS=build/OVMF_VARS.fd
+
+# Keep the serial-only mode for normal bring-up, and allow a GTK window for GUI work.
+DISPLAY_ARGS=(-nographic)
+if [ "${1:-}" = "--gui" ]; then
+    # GUI testing is always disposable: QEMU drops every guest disk write on exit.
+    DISPLAY_ARGS=(-vga virtio -display gtk -serial mon:stdio -snapshot)
+    shift
+fi
 
 # CODE:VARS pairs. A code file must be used with the vars file of the same size.
 CANDIDATES=(
@@ -47,5 +54,5 @@ exec qemu-system-x86_64 \
     -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
     -drive if=pflash,format=raw,file="$OVMF_VARS" \
     -drive file="$IMG",format=raw,if=virtio \
-    -nographic \
+    "${DISPLAY_ARGS[@]}" \
     "$@"

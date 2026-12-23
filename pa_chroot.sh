@@ -34,7 +34,7 @@ trap cleanup EXIT
 
 # 4. enter with a clean environment; +h turns off bash's command hashing so new tools are found
 sudo chroot "$PA" /usr/bin/env -i \
-    HOME=/root TERM="${TERM:-xterm}" \
+    HOME=/root TERM=xterm-256color \
     HISTFILE=/dev/null \
     PS1='(pa chroot) \u:\w\$ ' \
     PATH=/usr/bin:/usr/sbin \

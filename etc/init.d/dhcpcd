@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+description="DHCP client"
+command=/usr/sbin/dhcpcd
+command_args="-B -q"
+command_background=yes
+pidfile=/run/openrc-dhcpcd.pid
+
+depend() {
+    need localmount
+    after udev-trigger
+    provide net
+}
